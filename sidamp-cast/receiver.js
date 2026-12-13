@@ -61,8 +61,9 @@ function reply(type, extra, senderId) {
 
 function handle(msg, senderId) {
   switch (msg.type) {
-    case 'stream':   // start (or restart) the sound: {url}
-      startStream(msg.url);
+    case 'stream':   // start (or restart) the sound: {url, pcm, rate}
+      if (msg.pcm) startPcm(msg.pcm, msg.rate || 48000, msg.url);
+      else startStream(msg.url);
       reply('streaming', {}, senderId);
       break;
     case 'song':     // {title, artist, credit, art, lengthMs, at}: at = stream second of its first note
@@ -74,14 +75,17 @@ function handle(msg, senderId) {
       if (typeof msg.positionMs === 'number') { positionMs = msg.positionMs; posAt = performance.now(); }
       if (typeof msg.speed === 'number') speed = msg.speed;
       $('paused').style.display = playing ? 'none' : 'block';
+      if (pcm) { if (playing) pcm.ctx.resume(); else pcm.ctx.suspend(); break; }
       if (playing) { if (audio.paused && audio.src) audio.play().catch(() => {}); }
       else audio.pause();
       break;
     case 'flush':    // a jump on the phone: hurry through what's buffered to reach the live edge
       pending = [];
       flushing = true;
+      if (pcm) pcm.node.port.postMessage({ type: 'flush' });
       break;
     case 'stop':
+      stopPcm();
       stopFeeder();
       audio.pause();
       audio.removeAttribute('src');
@@ -113,7 +117,13 @@ let lastNote = '';
 function status(note) { if (note) lastNote = note; }
 setInterval(() => {
   const el = document.getElementById('status');
-  if (!el || !audio.src) return;
+  if (!el) return;
+  if (pcm) {
+    el.textContent = 'pcm · ' + (pcm.queued / pcm.rate).toFixed(2) + ' s held · ' + pcm.ctx.state +
+      (lastNote ? ' · ' + lastNote : '');
+    return;
+  }
+  if (!audio.src) return;
   const lag = Math.max(0, liveEdge() - audio.currentTime);
   el.textContent = (mode === 'feed' ? 'direct' : 'player') + ' · ' + lag.toFixed(1) + ' s behind' +
     (audio.paused ? ' · paused' : '') + (lastNote ? ' · ' + lastNote : '');
@@ -243,7 +253,10 @@ function feedStream(url) {
 }
 
 /** Seconds of the stream played so far (the phone counts the same way). */
-function streamSeconds() { return Math.max(0, audio.currentTime - streamStart); }
+function streamSeconds() {
+  if (pcm) return pcm.played / pcm.rate;
+  return Math.max(0, audio.currentTime - streamStart);
+}
 
 function liveEdge() {
   const b = audio.buffered;
@@ -271,6 +284,75 @@ setInterval(() => {
 // The player can stall on a hiccup: nudge it back to playing.
 audio.addEventListener('stalled', () => { if (playing) audio.play().catch(() => {}); });
 audio.addEventListener('waiting', () => { if (playing) setTimeout(() => audio.play().catch(() => {}), 300); });
+
+// ---- Uncompressed sound through Web Audio (lowest delay) ---------------------------------------
+//
+// The phone also offers its sound uncompressed (16-bit little-endian stereo). We fetch it and play it
+// with an AudioWorklet that keeps about 0.4 s in hand, so taps on the phone reach the TV in about half a
+// second. If it doesn't start within 3 seconds, the AAC stream in the audio player takes over.
+
+let pcm = null;   // {ctx, node, abort, rate, played, queued}
+
+function stopPcm() {
+  if (!pcm) return;
+  try { pcm.abort.abort(); } catch (e) { /* already gone */ }
+  try { pcm.ctx.close(); } catch (e) { /* already closed */ }
+  pcm = null;
+}
+
+async function startPcm(url, rate, aacUrl) {
+  pending = [];
+  stopPcm();
+  stopFeeder();
+  audio.pause();
+  audio.removeAttribute('src');
+  mode = 'pcm';
+  const fallback = (why) => {
+    if (!pcm || pcm.gaveUp) return;
+    pcm.gaveUp = true;
+    status(why);
+    stopPcm();
+    startStream(aacUrl);
+  };
+  try {
+    const ctx = new AudioContext({ sampleRate: rate, latencyHint: 'interactive' });
+    await ctx.audioWorklet.addModule('pcm-worklet.js?v=1');
+    const node = new AudioWorkletNode(ctx, 'pcm-player', { outputChannelCount: [2] });
+    node.connect(ctx.destination);
+    const abort = new AbortController();
+    pcm = { ctx, node, abort, rate, played: 0, queued: 0, gaveUp: false };
+    node.port.onmessage = (e) => { if (pcm) { pcm.played = e.data.played; pcm.queued = e.data.queued; } };
+    ctx.resume().catch(() => {});
+    setTimeout(() => {
+      if (pcm && (pcm.played === 0 || pcm.ctx.state !== 'running')) fallback('pcm: ' + (pcm.ctx.state !== 'running' ? pcm.ctx.state : 'no sound') + ' after 3 s');
+    }, 3000);
+    const res = await fetch(url, { signal: abort.signal, cache: 'no-store' });
+    if (!res.ok || !res.body) throw new Error('no stream');
+    const reader = res.body.getReader();
+    let carry = new Uint8Array(0);   // 0-3 bytes of a stereo frame left over between reads
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done || !pcm || pcm.abort !== abort) break;
+      const bytes = new Uint8Array(carry.length + value.length);
+      bytes.set(carry, 0);
+      bytes.set(value, carry.length);
+      const usable = bytes.length - (bytes.length % 4);   // whole stereo frames only
+      post(bytes.subarray(0, usable));
+      carry = bytes.slice(usable);
+    }
+  } catch (e) {
+    fallback('pcm failed: ' + (e && e.message));
+  }
+
+  function post(b) {
+    if (!pcm || b.length < 4) return;
+    const n = b.length >> 1;
+    const f = new Float32Array(n);
+    const dv = new DataView(b.buffer, b.byteOffset, b.length);
+    for (let i = 0; i < n; i++) f[i] = dv.getInt16(i * 2, true) / 32768;
+    pcm.node.port.postMessage({ type: 'data', samples: f }, [f.buffer]);
+  }
+}
 
 // ---- Screen --------------------------------------------------------------------------------------
 
