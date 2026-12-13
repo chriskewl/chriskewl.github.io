@@ -82,6 +82,7 @@ function handle(msg, senderId) {
       flushing = true;
       break;
     case 'stop':
+      stopFeeder();
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
@@ -91,12 +92,105 @@ function handle(msg, senderId) {
 }
 
 // ---- Sound ---------------------------------------------------------------------------------------
+//
+// Best way: fetch the stream ourselves and feed it to the player (Media Source). Then we decide when
+// playback starts (after about half a second of sound) and can skip ahead within what we hold, so a jump
+// on the phone reaches the TV in about a second. If the TV won't let the page fetch from the phone, fall
+// back to handing the address to the player, which works but waits for its own big cushion first.
+
+/** Seconds behind the newest sound we hold, while feeding the player ourselves. */
+const FED_TARGET = 0.9;
+/** More behind than this: skip ahead to FED_TARGET (a local skip, nothing is asked of the phone). */
+const FED_MAX = 2.2;
+
+let feeder = null;       // the current Media Source feed, or null when the player fetches by itself
+let flushing = false;
+audio.preservesPitch = true;
 
 function startStream(url) {
   pending = [];
-  audio.src = url;
+  stopFeeder();
   streamStart = 0;
+  if (window.MediaSource && MediaSource.isTypeSupported('audio/aac') && window.fetch) {
+    feeder = feedStream(url);
+  } else {
+    playByAddress(url);
+  }
+}
+
+function stopFeeder() {
+  if (feeder) { feeder.stop(); feeder = null; }
+}
+
+function playByAddress(url) {
+  audio.src = url;
   audio.play().catch(() => {});
+}
+
+function feedStream(url) {
+  const ms = new MediaSource();
+  const abort = new AbortController();
+  let sb = null, queue = [], stopped = false, started = false;
+  audio.src = URL.createObjectURL(ms);
+
+  function pump() {
+    if (!sb || sb.updating || !queue.length || stopped) return;
+    const total = queue.reduce((n, c) => n + c.length, 0);
+    const chunk = new Uint8Array(total);
+    let o = 0;
+    for (const c of queue) { chunk.set(c, o); o += c.length; }
+    queue = [];
+    try { sb.appendBuffer(chunk); } catch (e) { /* buffer full: trimming below makes room */ }
+  }
+
+  ms.addEventListener('sourceopen', () => {
+    try {
+      sb = ms.addSourceBuffer('audio/aac');
+      sb.mode = 'sequence';
+    } catch (e) { fallback(); return; }
+    sb.addEventListener('updateend', () => {
+      if (!started && liveEdge() >= 0.5) {
+        started = true;
+        audio.currentTime = Math.max(0, liveEdge() - FED_TARGET);
+        audio.play().catch(() => {});
+      }
+      pump();
+    });
+    fetch(url, { signal: abort.signal, cache: 'no-store' }).then((res) => {
+      if (!res.ok || !res.body) throw new Error('no stream');
+      const reader = res.body.getReader();
+      const read = () => reader.read().then(({ value, done }) => {
+        if (done || stopped) return;
+        queue.push(value);
+        pump();
+        read();
+      });
+      return read();
+    }).catch(() => { if (!stopped) fallback(); });
+  });
+
+  function fallback() {
+    // The page may not fetch from the phone here: let the player fetch by itself.
+    stop();
+    feeder = null;
+    playByAddress(url);
+  }
+
+  function stop() {
+    stopped = true;
+    abort.abort();
+    try { if (ms.readyState === 'open') ms.endOfStream(); } catch (e) { /* closing anyway */ }
+  }
+
+  // Keep the held sound short: drop what's long played.
+  const trim = setInterval(() => {
+    if (stopped) { clearInterval(trim); return; }
+    if (sb && !sb.updating && audio.currentTime > 30) {
+      try { sb.remove(0, audio.currentTime - 20); } catch (e) { /* try again later */ }
+    }
+  }, 10000);
+
+  return { stop };
 }
 
 /** Seconds of the stream played so far (the phone counts the same way). */
@@ -107,16 +201,21 @@ function liveEdge() {
   return b.length ? b.end(b.length - 1) : 0;
 }
 
-let flushing = false;
-audio.preservesPitch = true;
-
-// Stay near the live edge by playing slightly faster when behind (never by seeking).
+// Stay near the newest sound.
 setInterval(() => {
   if (audio.paused || !audio.src) return;
   const lag = liveEdge() - audio.currentTime;
+  if (feeder) {
+    // We hold the sound ourselves: skipping ahead is instant and safe.
+    if (lag > FED_MAX || (flushing && lag > FED_TARGET + 0.3)) audio.currentTime = liveEdge() - FED_TARGET;
+    flushing = false;
+    if (audio.playbackRate !== 1) audio.playbackRate = 1;
+    return;
+  }
+  // The player fetches by itself: never seek (it would ask the phone for a range); play a bit faster instead.
   let rate = audio.playbackRate;
   if (lag < TARGET_LAG + CATCH_UP_STOP) { rate = 1; flushing = false; }
-  else if (flushing && lag > TARGET_LAG + 0.6) rate = FAST_CATCH_UP_RATE;
+  else if (lag > TARGET_LAG + 3 || (flushing && lag > TARGET_LAG + 0.6)) rate = FAST_CATCH_UP_RATE;
   else if (lag > TARGET_LAG + CATCH_UP_START) rate = CATCH_UP_RATE;
   if (audio.playbackRate !== rate) audio.playbackRate = rate;
 }, 250);
