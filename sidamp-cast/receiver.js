@@ -384,11 +384,13 @@ function fitWhole(img, boxW, boxH, div) {
     if (!w || !h) return;
     // An even number of page pixels per C64 pixel: Chromecasts draw the page at 720p and enlarge it 1.5x for
     // the TV, so 2 page pixels become exactly 3 TV lines (an odd number would make some rows a line taller).
-    let s = Math.floor(Math.min(boxW / w, boxH / h));
-    if (s % 2) s -= 1;
-    s = Math.max(2, s);
-    img.style.width = (w * s) + 'px';
-    img.style.height = (h * s) + 'px';
+    // Never larger than its box: the largest even scale that fits, else a whole one, else just fit the box.
+    const fit = Math.min(boxW / w, boxH / h);
+    let s = Math.floor(fit);
+    if (s >= 2 && s % 2) s -= 1;
+    if (s < 1) s = fit;
+    img.style.width = Math.floor(w * s) + 'px';
+    img.style.height = Math.floor(h * s) + 'px';
   };
   if (img.complete && img.naturalWidth) apply(); else img.onload = apply;
 }
@@ -480,7 +482,7 @@ function showSong(s) {
   $('credit').style.display = s.credit ? 'block' : 'none';
   if (s.art) {
     $('cover').src = s.art;
-    fitWhole($('cover'), vw(30), vh(56), 3);
+    fitWhole($('cover'), vw(30), vh(62), 3);
     $('bg').style.backgroundImage = 'url("' + s.art + '")';
   } else {
     $('cover').removeAttribute('src');
