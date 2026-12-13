@@ -1,0 +1,37 @@
+@font-face { font-family: C64; src: url(c64_mono.ttf); }
+html, body { margin: 0; width: 100%; height: 100%; background: #0B0C12; overflow: hidden; }
+body { font-family: Roboto, "Google Sans", Inter, system-ui, sans-serif; color: #FFFFFF; }
+#bg { position: absolute; inset: -60px; background-size: cover; background-position: center; filter: blur(44px) brightness(0.32); transition: background-image 0.6s; }
+#stage { position: absolute; inset: 0; }
+#cover { position: absolute; left: 9.4vw; top: 16vh; width: 28vw; height: 28vw; border-radius: 0.6vw; image-rendering: pixelated; box-shadow: 0 2vw 6vw #000000AA; background: #1B1D33; }
+#text { position: absolute; left: 42vw; right: 9.4vw; top: 30vh; }
+#title { margin: 0; font-size: 4.4vw; font-weight: 500; line-height: 1.1; }
+#artist { margin: 1.4vw 0 0; font-size: 2.3vw; color: #FFFFFFCC; }
+#credit { margin: 0.8vw 0 0; font-size: 1.9vw; color: #EDF171; }
+#bar { position: absolute; left: 9.4vw; right: 9.4vw; bottom: 12.5vh; }
+#track { height: 0.5vh; border-radius: 0.25vh; background: #FFFFFF40; overflow: hidden; }
+#fill { height: 100%; width: 0; background: #FFFFFF; }
+#times { display: flex; justify-content: space-between; margin-top: 1.6vh; font-size: 1.7vw; color: #FFFFFFB3; font-variant-numeric: tabular-nums; }
+#paused { position: absolute; right: 9.4vw; top: 8vh; font-size: 1.6vw; letter-spacing: 0.1em; color: #EDF171; display: none; }
+#wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; color: #9A9CAB; font-size: 2vw; }
+#wait b { color: #FFFFFF; font-size: 3.4vw; }
+#wait b.c64 { font-family: C64, monospace; font-weight: normal; font-size: 3.2vw; letter-spacing: 0; }
+#waitText { font-family: C64, monospace; font-size: 1.5vw; color: #706DEB; }
+.hidden { display: none !important; }
+/* Picture: the whole picture, large and sharp. */
+#picScreen { position: absolute; left: 0; right: 0; top: 2vh; bottom: 13vh; display: flex; align-items: center; justify-content: center; }
+#bigPic { image-rendering: pixelated; box-shadow: 0 2vw 6vw #000000AA; }
+/* Title card: the .MUS title card across the screen. */
+#cardScreen { position: absolute; left: 0; right: 0; top: 0; bottom: 17vh; display: flex; align-items: center; justify-content: center; }
+#bigCard { image-rendering: pixelated; }
+/* Screensaver: only the title card, jumping to a new spot. */
+#saver { position: absolute; inset: 0; background: #000000; }
+#saverCard { position: absolute; image-rendering: pixelated; transition: opacity 0.4s; }
+/* Title, artist, SID credit and time on every screen but the album one (which has its own) and the screensaver. */
+#corner { position: absolute; left: 4.4vw; right: 4.4vw; bottom: 5.5vh; display: flex; align-items: flex-end; gap: 1.4vw; }
+#corner svg { width: 3.2vw; height: 3.2vw; flex-shrink: 0; }
+#cornerText { flex: 1; min-width: 0; }
+#cTitle { margin: 0; font-size: 2.1vw; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cSub { margin: 0.3vw 0 0; font-size: 1.45vw; color: #B4B6C2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cSub span { color: #EDF171; }
+#cTime { font-size: 1.45vw; color: #9A9CAB; font-variant-numeric: tabular-nums; }

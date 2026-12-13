@@ -321,7 +321,7 @@ async function startPcm(url, rate, aacUrl) {
   };
   try {
     const ctx = new AudioContext({ sampleRate: rate, latencyHint: 'interactive' });
-    await ctx.audioWorklet.addModule('pcm-worklet.js?v=1');
+    await ctx.audioWorklet.addModule('pcm-worklet.js?t=' + Date.now());
     const node = new AudioWorkletNode(ctx, 'pcm-player', { outputChannelCount: [2] });
     node.connect(ctx.destination);
     const abort = new AbortController();
