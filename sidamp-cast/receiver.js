@@ -11,13 +11,16 @@
 
 const NS = 'urn:x-cast:org.sidamp.cast';
 /** How far behind the live edge we like to play, in seconds: enough to ride out Wi-Fi hiccups. */
-const TARGET_LAG = 0.6;
+const TARGET_LAG = 1.5;
 /*
  * We never seek in the live stream (a seek makes the player ask the phone for a byte range, and a live
  * stream can't give one: the sound stops). Instead we play a little fast, pitch kept, until caught up.
  */
-const CATCH_UP_RATE = 1.06;
-const FAST_CATCH_UP_RATE = 1.25;
+const CATCH_UP_RATE = 1.03;
+const FAST_CATCH_UP_RATE = 1.15;
+/** Catch up only when this far past the target (and stop a little past it), so the buffer never runs dry. */
+const CATCH_UP_START = 1.0;
+const CATCH_UP_STOP = 0.3;
 
 const $ = (id) => document.getElementById(id);
 const audio = $('audio');
@@ -111,10 +114,10 @@ audio.preservesPitch = true;
 setInterval(() => {
   if (audio.paused || !audio.src) return;
   const lag = liveEdge() - audio.currentTime;
-  let rate = 1;
-  if (lag > TARGET_LAG + 0.8 || (flushing && lag > TARGET_LAG + 0.2)) rate = FAST_CATCH_UP_RATE;
-  else if (lag > TARGET_LAG + 0.25) rate = CATCH_UP_RATE;
-  else flushing = false;
+  let rate = audio.playbackRate;
+  if (lag < TARGET_LAG + CATCH_UP_STOP) { rate = 1; flushing = false; }
+  else if (flushing && lag > TARGET_LAG + 0.6) rate = FAST_CATCH_UP_RATE;
+  else if (lag > TARGET_LAG + CATCH_UP_START) rate = CATCH_UP_RATE;
   if (audio.playbackRate !== rate) audio.playbackRate = rate;
 }, 250);
 
