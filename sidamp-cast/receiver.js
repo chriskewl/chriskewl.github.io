@@ -79,6 +79,11 @@ function handle(msg, senderId) {
       if (playing) { if (audio.paused && audio.src) audio.play().catch(() => {}); }
       else audio.pause();
       break;
+    case 'screen':   // {screen: album|picture|card|screensaver, size: 1|2}
+      screen = msg.screen || 'album';
+      saverSize = msg.size === 2 ? 2 : 1;
+      if (song) render();
+      break;
     case 'flush':    // a jump on the phone: hurry through what's buffered to reach the live edge
       pending = [];
       flushing = true;
@@ -356,10 +361,78 @@ async function startPcm(url, rate, aacUrl) {
 
 // ---- Screen --------------------------------------------------------------------------------------
 
+// ---- Screens ---------------------------------------------------------------------------------------
+
+let screen = 'album';
+let saverSize = 1;
+let saverTimer = null;
+
+/** Shows the chosen screen for the current song (a screen the song can't fill falls back to Album and title). */
+function render() {
+  const s = song;
+  let which = screen;
+  if (which === 'picture' && !s.picture && !s.art) which = 'album';
+  if ((which === 'card' || which === 'screensaver') && !s.card && !s.art) which = 'album';
+  if (which === 'card' && !s.card) which = 'picture';
+  $('stage').classList.toggle('hidden', which !== 'album');
+  $('picScreen').classList.toggle('hidden', which !== 'picture');
+  $('cardScreen').classList.toggle('hidden', which !== 'card');
+  $('saver').classList.toggle('hidden', which !== 'screensaver');
+  $('corner').classList.toggle('hidden', which === 'album' || which === 'screensaver');
+  $('bg').style.display = which === 'screensaver' || which === 'card' ? 'none' : 'block';
+  if (which === 'picture') {
+    const big = $('bigPic');
+    big.src = s.picture || s.art;
+    big.classList.toggle('square', !s.picture);
+  }
+  if (which === 'card') $('bigCard').src = s.card;
+  if (which === 'screensaver') startSaver(); else stopSaver();
+}
+
+function startSaver() {
+  const img = $('saverCard');
+  const src = song.card || song.art;
+  if (img.getAttribute('src') !== src) img.src = src;
+  img.style.width = song.card ? (saverSize === 2 ? '81vw' : '40.6vw') : (saverSize === 2 ? '36vw' : '18vw');
+  if (!saverTimer) {
+    hop();
+    saverTimer = setInterval(hop, 8000);
+  }
+}
+
+function stopSaver() {
+  if (saverTimer) { clearInterval(saverTimer); saverTimer = null; }
+}
+
+/** The title card jumps to a new random spot (fading out and in, so nothing stays lit in one place). */
+function hop() {
+  const img = $('saverCard');
+  img.style.opacity = '0';
+  setTimeout(() => {
+    const w = img.offsetWidth || window.innerWidth * 0.4;
+    const h = img.offsetHeight || w * 120 / 768;
+    img.style.left = Math.round(Math.random() * Math.max(0, window.innerWidth - w)) + 'px';
+    img.style.top = Math.round(Math.random() * Math.max(0, window.innerHeight - h)) + 'px';
+    img.style.opacity = '1';
+  }, 400);
+}
+
 function showSong(s) {
   song = s;
   $('wait').classList.add('hidden');
-  $('stage').classList.remove('hidden');
+  render();
+  $('cTitle').textContent = s.title || '';
+  $('cSub').textContent = s.artist || '';
+  if (s.credit) {
+    const span = document.createElement('span');
+    span.textContent = s.credit;
+    if (s.artist) $('cSub').append(' · ');
+    $('cSub').append(span);
+  }
+  if (!$('cornerBolt').firstChild) {
+    const bolt = document.querySelector('#wait svg');
+    if (bolt) $('cornerBolt').append(bolt.cloneNode(true));
+  }
   $('title').textContent = s.title || '';
   $('artist').textContent = s.artist || '';
   $('credit').textContent = s.credit || '';
@@ -389,6 +462,7 @@ function frame() {
     const now = playing ? positionMs + (performance.now() - posAt) * speed : positionMs;
     const shown = lengthMs ? Math.min(now, lengthMs) : now;
     $('pos').textContent = fmt(shown);
+    $('cTime').textContent = fmt(shown) + (lengthMs ? ' / ' + fmt(lengthMs) : '');
     $('fill').style.width = lengthMs ? (100 * shown / lengthMs).toFixed(2) + '%' : '0';
   }
   requestAnimationFrame(frame);
