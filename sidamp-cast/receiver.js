@@ -98,6 +98,8 @@ function handle(msg, senderId) {
 // on the phone reaches the TV in about a second. If the TV won't let the page fetch from the phone, fall
 // back to handing the address to the player, which works but waits for its own big cushion first.
 
+const DIRECT = new URLSearchParams(location.search).get('direct') === '1';
+
 /** Seconds behind the newest sound we hold, while feeding the player ourselves. */
 const FED_TARGET = 0.9;
 /** More behind than this: skip ahead to FED_TARGET (a local skip, nothing is asked of the phone). */
@@ -123,7 +125,9 @@ function startStream(url) {
   pending = [];
   stopFeeder();
   streamStart = 0;
-  if (window.MediaSource && MediaSource.isTypeSupported('audio/aac') && window.fetch) {
+  // Feeding the sound ourselves (Media Source) plays silently on some Chromecasts (seen 2026-12-13), so the
+  // player fetches by itself unless the page is opened with ?direct=1 for testing.
+  if (DIRECT && window.MediaSource && MediaSource.isTypeSupported('audio/aac') && window.fetch) {
     mode = 'feed';
     feeder = feedStream(url);
   } else {
@@ -260,8 +264,7 @@ setInterval(() => {
   // The player fetches by itself: never seek (it would ask the phone for a range); play a bit faster instead.
   let rate = audio.playbackRate;
   if (lag < TARGET_LAG + CATCH_UP_STOP) { rate = 1; flushing = false; }
-  else if (lag > TARGET_LAG + 3 || (flushing && lag > TARGET_LAG + 0.6)) rate = FAST_CATCH_UP_RATE;
-  else if (lag > TARGET_LAG + CATCH_UP_START) rate = CATCH_UP_RATE;
+  else if (lag > TARGET_LAG + CATCH_UP_START) rate = CATCH_UP_RATE; // 3%: not heard, closes 10 s in ~5 min
   if (audio.playbackRate !== rate) audio.playbackRate = rate;
 }, 250);
 
