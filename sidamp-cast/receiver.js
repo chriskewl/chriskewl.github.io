@@ -382,10 +382,13 @@ function fitWhole(img, boxW, boxH, div) {
     const d = div || 1;
     const w = img.naturalWidth / d, h = img.naturalHeight / d;
     if (!w || !h) return;
-    const dpr = window.devicePixelRatio || 1;
-    const s = Math.max(1, Math.floor(Math.min(boxW * dpr / w, boxH * dpr / h)));
-    img.style.width = (w * s / dpr) + 'px';
-    img.style.height = (h * s / dpr) + 'px';
+    // An even number of page pixels per C64 pixel: Chromecasts draw the page at 720p and enlarge it 1.5x for
+    // the TV, so 2 page pixels become exactly 3 TV lines (an odd number would make some rows a line taller).
+    let s = Math.floor(Math.min(boxW / w, boxH / h));
+    if (s % 2) s -= 1;
+    s = Math.max(2, s);
+    img.style.width = (w * s) + 'px';
+    img.style.height = (h * s) + 'px';
   };
   if (img.complete && img.naturalWidth) apply(); else img.onload = apply;
 }
@@ -424,8 +427,9 @@ function startSaver() {
   const img = $('saverCard');
   const src = song.card || song.art;
   if (img.getAttribute('src') !== src) img.src = src;
-  if (song.card) fitWhole(img, vw(saverSize === 2 ? 82 : 41), vh(90), 4);
-  else fitWhole(img, vw(saverSize === 2 ? 36 : 18), vh(60), 3);
+  // Normal: 2x (half the screen wide); double: 4x (the whole width).
+  if (song.card) fitWhole(img, saverSize === 2 ? vw(100) : vw(60), vh(90), 4);
+  else fitWhole(img, saverSize === 2 ? vh(90) : vh(45), vh(90), 3);
   if (!saverTimer) {
     hop();
     saverTimer = setInterval(hop, 8000);
@@ -450,6 +454,8 @@ function hop() {
 }
 
 function showSong(s) {
+  // The phone repeats the song every few seconds: the same song again only refreshes its details.
+  const same = song && song.title === s.title && song.artist === s.artist && song.lengthMs === s.lengthMs;
   song = s;
   $('wait').classList.add('hidden');
   render();
@@ -478,8 +484,7 @@ function showSong(s) {
     $('bg').style.backgroundImage = 'none';
   }
   lengthMs = s.lengthMs || 0;
-  positionMs = 0;
-  posAt = performance.now();
+  if (!same) { positionMs = 0; posAt = performance.now(); }
   $('dur').textContent = lengthMs ? fmt(lengthMs) : '';
 }
 
