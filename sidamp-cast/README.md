@@ -6,7 +6,7 @@ registered in the Google Cast SDK Developer Console as a Custom Receiver at
 
 The phone plays the SID and streams the sound as live AAC from its own small web server on the same Wi-Fi;
 nothing leaves the home network. This page plays that stream with a short buffer (it stays about 0.6 s behind
-the live edge), so pause, skip and seek reach the TV in about a second, and it shows the song.
+the live edge, catching up by playing slightly faster, never by seeking), so pause, skip and seek reach the TV in about a second, and it shows the song.
 
 - `index.html`: the screen (Album and title).
 - `receiver.js`: messages, sound and screen.

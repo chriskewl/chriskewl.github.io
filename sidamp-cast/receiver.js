@@ -10,10 +10,14 @@
 'use strict';
 
 const NS = 'urn:x-cast:org.sidamp.cast';
-/** How far behind the live edge we play, in seconds: enough to ride out Wi-Fi hiccups. */
+/** How far behind the live edge we like to play, in seconds: enough to ride out Wi-Fi hiccups. */
 const TARGET_LAG = 0.6;
-/** If we fall further behind than this, jump forward to TARGET_LAG. */
-const MAX_LAG = 1.6;
+/*
+ * We never seek in the live stream (a seek makes the player ask the phone for a byte range, and a live
+ * stream can't give one: the sound stops). Instead we play a little fast, pitch kept, until caught up.
+ */
+const CATCH_UP_RATE = 1.06;
+const FAST_CATCH_UP_RATE = 1.25;
 
 const $ = (id) => document.getElementById(id);
 const audio = $('audio');
@@ -70,9 +74,9 @@ function handle(msg, senderId) {
       if (playing) { if (audio.paused && audio.src) audio.play().catch(() => {}); }
       else audio.pause();
       break;
-    case 'flush':    // a jump on the phone: skip what's buffered and play from the live edge
+    case 'flush':    // a jump on the phone: hurry through what's buffered to reach the live edge
       pending = [];
-      jumpToLive();
+      flushing = true;
       break;
     case 'stop':
       audio.pause();
@@ -100,17 +104,23 @@ function liveEdge() {
   return b.length ? b.end(b.length - 1) : 0;
 }
 
-function jumpToLive() {
-  const edge = liveEdge();
-  if (edge > TARGET_LAG) audio.currentTime = edge - TARGET_LAG;
-}
+let flushing = false;
+audio.preservesPitch = true;
 
-// Stay near the live edge: a progressive stream otherwise drifts behind by many seconds.
+// Stay near the live edge by playing slightly faster when behind (never by seeking).
 setInterval(() => {
   if (audio.paused || !audio.src) return;
   const lag = liveEdge() - audio.currentTime;
-  if (lag > MAX_LAG) jumpToLive();
-}, 500);
+  let rate = 1;
+  if (lag > TARGET_LAG + 0.8 || (flushing && lag > TARGET_LAG + 0.2)) rate = FAST_CATCH_UP_RATE;
+  else if (lag > TARGET_LAG + 0.25) rate = CATCH_UP_RATE;
+  else flushing = false;
+  if (audio.playbackRate !== rate) audio.playbackRate = rate;
+}, 250);
+
+// The player can stall on a hiccup: nudge it back to playing.
+audio.addEventListener('stalled', () => { if (playing) audio.play().catch(() => {}); });
+audio.addEventListener('waiting', () => { if (playing) setTimeout(() => audio.play().catch(() => {}), 300); });
 
 // ---- Screen --------------------------------------------------------------------------------------
 
