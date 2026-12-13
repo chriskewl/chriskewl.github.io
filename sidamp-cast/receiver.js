@@ -104,6 +104,18 @@ const FED_TARGET = 0.9;
 const FED_MAX = 2.2;
 
 let feeder = null;       // the current Media Source feed, or null when the player fetches by itself
+let mode = '';           // 'feed' or 'address', shown in the status line
+let lastNote = '';
+
+/** A small status line in the corner (for testing; it says how the sound is playing). */
+function status(note) { if (note) lastNote = note; }
+setInterval(() => {
+  const el = document.getElementById('status');
+  if (!el || !audio.src) return;
+  const lag = Math.max(0, liveEdge() - audio.currentTime);
+  el.textContent = (mode === 'feed' ? 'direct' : 'player') + ' · ' + lag.toFixed(1) + ' s behind' +
+    (audio.paused ? ' · paused' : '') + (lastNote ? ' · ' + lastNote : '');
+}, 500);
 let flushing = false;
 audio.preservesPitch = true;
 
@@ -112,8 +124,10 @@ function startStream(url) {
   stopFeeder();
   streamStart = 0;
   if (window.MediaSource && MediaSource.isTypeSupported('audio/aac') && window.fetch) {
+    mode = 'feed';
     feeder = feedStream(url);
   } else {
+    mode = 'address';
     playByAddress(url);
   }
 }
@@ -133,14 +147,37 @@ function feedStream(url) {
   let sb = null, queue = [], stopped = false, started = false;
   audio.src = URL.createObjectURL(ms);
 
-  function pump() {
-    if (!sb || sb.updating || !queue.length || stopped) return;
-    const total = queue.reduce((n, c) => n + c.length, 0);
-    const chunk = new Uint8Array(total);
-    let o = 0;
-    for (const c of queue) { chunk.set(c, o); o += c.length; }
+  let carry = new Uint8Array(0);   // bytes of a frame not yet complete
+
+  /** Joins what arrived and cuts it at the last whole ADTS frame (the player wants whole frames). */
+  function wholeFrames() {
+    const total = carry.length + queue.reduce((n, c) => n + c.length, 0);
+    const buf = new Uint8Array(total);
+    buf.set(carry, 0);
+    let o = carry.length;
+    for (const c of queue) { buf.set(c, o); o += c.length; }
     queue = [];
-    try { sb.appendBuffer(chunk); } catch (e) { /* buffer full: trimming below makes room */ }
+    let i = 0;
+    // Find the first frame start (0xFFF sync word).
+    while (i + 1 < buf.length && !(buf[i] === 0xFF && (buf[i + 1] & 0xF0) === 0xF0)) i++;
+    const start = i;
+    let end = start;
+    while (i + 7 <= buf.length && buf[i] === 0xFF && (buf[i + 1] & 0xF0) === 0xF0) {
+      const len = ((buf[i + 3] & 0x03) << 11) | (buf[i + 4] << 3) | (buf[i + 5] >> 5);
+      if (len < 7 || i + len > buf.length) break;
+      i += len;
+      end = i;
+    }
+    carry = buf.slice(end);
+    return end > start ? buf.subarray(start, end) : null;
+  }
+
+  function pump() {
+    if (!sb || sb.updating || stopped) return;
+    if (!queue.length) return;
+    const frames = wholeFrames();
+    if (!frames) return;
+    try { sb.appendBuffer(frames); } catch (e) { status('append failed: ' + e.name); }
   }
 
   ms.addEventListener('sourceopen', () => {
@@ -148,6 +185,7 @@ function feedStream(url) {
       sb = ms.addSourceBuffer('audio/aac');
       sb.mode = 'sequence';
     } catch (e) { fallback(); return; }
+    sb.addEventListener('error', () => { status('player refused the sound'); fallback(); });
     sb.addEventListener('updateend', () => {
       if (!started && liveEdge() >= 0.5) {
         started = true;
@@ -166,18 +204,25 @@ function feedStream(url) {
         read();
       });
       return read();
-    }).catch(() => { if (!stopped) fallback(); });
+    }).catch((e) => { status('fetch failed: ' + (e && e.message)); if (!stopped) fallback(); });
   });
+  ms.addEventListener('sourceclose', () => { if (!stopped) fallback(); });
+
+  // Watchdog: no sound within 3 seconds of a running stream means this way doesn't work here.
+  const watchdog = setTimeout(() => { if (!started && !stopped) { status('no sound after 3 s'); fallback(); } }, 3000);
 
   function fallback() {
     // The page may not fetch from the phone here: let the player fetch by itself.
+    if (stopped) return;
     stop();
+    mode = 'address';
     feeder = null;
     playByAddress(url);
   }
 
   function stop() {
     stopped = true;
+    clearTimeout(watchdog);
     abort.abort();
     try { if (ms.readyState === 'open') ms.endOfStream(); } catch (e) { /* closing anyway */ }
   }
