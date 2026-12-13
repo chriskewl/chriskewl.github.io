@@ -125,6 +125,7 @@ setInterval(() => {
   if (!el) return;
   if (pcm) {
     el.textContent = 'pcm · ' + (pcm.queued / pcm.rate).toFixed(2) + ' s held · ' + pcm.ctx.state +
+      ' · ' + window.innerWidth + 'x' + window.innerHeight + ' · art ' + $('cover').style.width +
       (lastNote ? ' · ' + lastNote : '');
     return;
   }
@@ -387,7 +388,8 @@ function fitWhole(img, boxW, boxH, div) {
     // Never larger than its box: the largest even scale that fits, else a whole one, else just fit the box.
     const fit = Math.min(boxW / w, boxH / h);
     let s = Math.floor(fit);
-    if (s >= 2 && s % 2) s -= 1;
+    // Even scales matter only when the page is drawn at 720p and enlarged 1.5x for the TV.
+    if (window.innerHeight <= 720 && s >= 2 && s % 2) s -= 1;
     if (s < 1) s = fit;
     img.style.width = Math.floor(w * s) + 'px';
     img.style.height = Math.floor(h * s) + 'px';
@@ -482,7 +484,7 @@ function showSong(s) {
   $('credit').style.display = s.credit ? 'block' : 'none';
   if (s.art) {
     $('cover').src = s.art;
-    fitWhole($('cover'), vw(30), vh(62), 3);
+    fitWhole($('cover'), vw(32), vh(60), 3);
     $('bg').style.backgroundImage = 'url("' + s.art + '")';
   } else {
     $('cover').removeAttribute('src');
