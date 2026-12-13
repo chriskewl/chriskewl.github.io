@@ -414,7 +414,7 @@ function render() {
     const big = $('bigPic');
     big.src = s.picture || s.art;
     big.classList.toggle('square', !s.picture);
-    fitWhole(big, vw(92), vh(79), s.picture ? 1 : 3);
+    fitWhole(big, vw(92), vh(85), s.picture ? 1 : 3); // 3x a C64 picture (600 px tall) fits a 720p TV
   }
   if (which === 'card') { $('bigCard').src = s.card; fitWhole($('bigCard'), vw(92), vh(60), 4); }
   if (which === 'screensaver') startSaver(); else stopSaver();
