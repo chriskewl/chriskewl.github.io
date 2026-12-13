@@ -453,8 +453,9 @@ function render() {
   if ((which === 'card' || which === 'screensaver') && !s.card && !s.art) which = 'album';
   if (which === 'card' && !s.card) which = 'picture';
   // Lyric screens: without words, Title card and lyrics shows the title card; Big lyrics, the album screen.
-  if (which === 'cardlyrics' && !s.lyrics) which = s.card ? 'card' : 'album';
-  if (which === 'lyrics' && !s.lyrics) which = 'album';
+  const hasWords = !!(s.lyrics || s.lyricsUrl);
+  if (which === 'cardlyrics' && !hasWords) which = s.card ? 'card' : 'album';
+  if (which === 'lyrics' && !hasWords) which = 'album';
   shownScreen = which;
   $('stage').classList.toggle('hidden', which !== 'album');
   $('picScreen').classList.toggle('hidden', which !== 'picture');
@@ -585,22 +586,17 @@ function drawLyrics() {
     // Larger: about 1.4 times, still on whole TV pixels for the C64 font.
     const pxLarge = c64 ? c64px(Math.max(n + 1, Math.round(n * 1.4))) : px * 1.35;
     const before = big ? 2 : 1, after = big ? 2 : 1;
-    const gap = c64 ? px * 0.5 : px * 0.25;
-    if (cur < 0) {
-      // Before the first word: the opening lines, none sung yet.
-      for (let i = 0; i < Math.min(lines.length, before + 1 + after); i++) {
-        const e = lyricLine(lines[i], 'next', px, big, pxLarge); e.style.margin = (gap / 2) + 'px 0'; box.append(e);
-      }
-      return;
-    }
+    // Every row has a fixed height (the sung one room for two lines when Larger), so the block never
+    // changes size and the title card above it stays put. Before the first word the sung row is empty.
+    const whole = (v) => Math.round(v * tvScale()) / tvScale();   // whole TV pixels, so rows don't land between them
+    const rowH = whole(px * 1.5);
+    const nowH = lyricOpts.style === 'larger' ? whole(c64 ? pxLarge * 2.4 : pxLarge * 2.7) : rowH;
     for (let i = cur - before; i <= cur + after; i++) {
-      let e;
-      if (i < 0 || i >= lines.length) {
-        e = document.createElement('div'); e.className = 'ly ' + (c64 ? 'c64' : 'modern');
-        e.style.fontSize = px + 'px'; e.textContent = ' ';
-      } else e = lyricLine(lines[i], i < cur ? 'past' : i === cur ? 'now' : 'next', px, big, pxLarge);
-      e.style.margin = (gap / 2) + 'px 0';
-      box.append(e);
+      const slot = document.createElement('div');
+      slot.style.cssText = 'display:flex;align-items:center;justify-content:center;width:96vw;height:' +
+        (i === cur ? nowH : rowH) + 'px';
+      if (i >= 0 && i < lines.length) slot.append(lyricLine(lines[i], i < cur ? 'past' : i === cur ? 'now' : 'next', px, big, pxLarge));
+      box.append(slot);
     }
     return;
   }
@@ -659,7 +655,24 @@ function hop() {
   }, 400);
 }
 
+// Lyric lines, fetched from the phone (by address; the same song keeps its address).
+const lyricsCache = {};
+function fetchLyrics(s) {
+  const url = s.lyricsUrl;
+  if (!url) return;
+  if (lyricsCache[url]) { s.lyrics = lyricsCache[url]; return; }
+  let tries = 0;
+  const go = () => fetch(url, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(j => {
+      lyricsCache[url] = j;
+      if (song && song.lyricsUrl === url) { song.lyrics = j; render(); }
+    })
+    .catch(e => { if (++tries < 4) setTimeout(go, 800 * tries); else status('lyrics failed: ' + e.message); });
+  go();
+}
+
 function showSong(s) {
+  fetchLyrics(s);
   // The phone repeats the song every few seconds: the same song again only refreshes its details.
   const same = song && song.title === s.title && song.artist === s.artist && song.lengthMs === s.lengthMs;
   song = s;
