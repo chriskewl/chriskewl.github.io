@@ -66,9 +66,18 @@ function handle(msg, senderId) {
       else startStream(msg.url);
       reply('streaming', {}, senderId);
       break;
-    case 'song':     // {title, artist, credit, art, lengthMs, at}: at = stream second of its first note
+    case 'song':     // {title, artist, credit, art, lengthMs, lyrics, at}: at = stream second of its first note
       if (msg.at === undefined || msg.at === null || streamSeconds() >= msg.at) showSong(msg);
-      else pending.push(msg);
+      else pending.push(Object.assign({ kind: 'song' }, msg));
+      break;
+    case 'lyric':    // {index, at}: the sung line (the song's FLG count) from that stream second on
+      if (msg.at === undefined || msg.at === null || streamSeconds() >= msg.at) setLyric(msg.index);
+      else pending.push({ kind: 'lyric', index: msg.index, at: msg.at });
+      break;
+    case 'volume':   // {level 0..1}: the page turns its own sound up or down
+      volume = Math.max(0, Math.min(1, +msg.level || 0));
+      if (pcm && pcm.gain) pcm.gain.gain.value = volume;
+      audio.volume = volume;
       break;
     case 'state':    // {playing, positionMs, speed}
       playing = !!msg.playing;
@@ -82,6 +91,7 @@ function handle(msg, senderId) {
     case 'screen':   // {screen: album|picture|card|screensaver, size: 1|2}
       screen = msg.screen || 'album';
       saverSize = msg.size === 2 ? 2 : 1;
+      if (msg.lyricFont) lyricOpts = { font: msg.lyricFont, color: msg.lyricColor || 'white', style: msg.lyricStyle || 'highlight' };
       if (song) render();
       break;
     case 'flush':    // a jump on the phone: hurry through what's buffered to reach the live edge
@@ -324,9 +334,12 @@ async function startPcm(url, rate, aacUrl) {
     const ctx = new AudioContext({ sampleRate: rate, latencyHint: 'interactive' });
     await ctx.audioWorklet.addModule('pcm-worklet.js?t=' + Date.now());
     const node = new AudioWorkletNode(ctx, 'pcm-player', { outputChannelCount: [2] });
-    node.connect(ctx.destination);
+    const gain = ctx.createGain();
+    gain.gain.value = volume;
+    node.connect(gain);
+    gain.connect(ctx.destination);
     const abort = new AbortController();
-    pcm = { ctx, node, abort, rate, played: 0, queued: 0, gaveUp: false };
+    pcm = { ctx, node, gain, abort, rate, played: 0, queued: 0, gaveUp: false };
     node.port.onmessage = (e) => { if (pcm) { pcm.played = e.data.played; pcm.queued = e.data.queued; } };
     ctx.resume().catch(() => {});
     // Give up on this way only if the phone has been playing for 3 seconds and no sound came through
@@ -390,6 +403,7 @@ function fitWhole(img, boxW, boxH, div) {
     if (s < 1) s = Math.min(boxW * k / w, boxH * k / h);
     img.style.width = (w * s / k) + 'px';
     img.style.height = (h * s / k) + 'px';
+    if (img.id === 'bigPic') drawLyrics();   // the picture's lyric rows follow its size
   };
   if (img.complete && img.naturalWidth) apply(); else img.addEventListener('load', apply, { once: true });
 }
@@ -438,12 +452,17 @@ function render() {
   if (which === 'picture' && !s.picture && !s.art) which = 'album';
   if ((which === 'card' || which === 'screensaver') && !s.card && !s.art) which = 'album';
   if (which === 'card' && !s.card) which = 'picture';
+  // Lyric screens: without words, Title card and lyrics shows the title card; Big lyrics, the album screen.
+  if (which === 'cardlyrics' && !s.lyrics) which = s.card ? 'card' : 'album';
+  if (which === 'lyrics' && !s.lyrics) which = 'album';
+  shownScreen = which;
   $('stage').classList.toggle('hidden', which !== 'album');
   $('picScreen').classList.toggle('hidden', which !== 'picture');
   $('cardScreen').classList.toggle('hidden', which !== 'card');
   $('saver').classList.toggle('hidden', which !== 'screensaver');
+  $('lyrScreen').classList.toggle('hidden', which !== 'cardlyrics' && which !== 'lyrics');
   $('corner').classList.toggle('hidden', which === 'album' || which === 'screensaver');
-  $('bg').style.display = which === 'screensaver' || which === 'card' ? 'none' : 'block';
+  $('bg').style.display = which === 'screensaver' || which === 'card' || which === 'cardlyrics' ? 'none' : 'block';
   if (which === 'picture') {
     const big = $('bigPic');
     big.src = s.picture || s.art;
@@ -451,7 +470,160 @@ function render() {
     fitWhole(big, vw(92), vh(85), s.picture ? 1 : 3); // 3x a C64 picture (600 px tall) fits a 720p TV
   }
   if (which === 'card') { $('bigCard').src = s.card; fitWhole($('bigCard'), vw(92), vh(60), 4); }
+  if (which === 'cardlyrics') {
+    const c = $('lyrCard');
+    c.classList.toggle('hidden', !s.card);
+    if (s.card) { if (c.getAttribute('src') !== s.card) c.src = s.card; fitWhole(c, vw(92), vh(42), 4); }
+  } else $('lyrCard').classList.add('hidden');
   if (which === 'screensaver') startSaver(); else stopSaver();
+  drawLyrics();
+}
+
+// ---- Lyrics ----------------------------------------------------------------------------------------
+//
+// The phone sends the song's lines with the song, and the sung line (the song's FLG count: line n, from 1,
+// while the count is n) stamped with its spot in the sound stream, so the words change when the TV plays
+// that note. They follow the phone's lyric settings: font (C64 / Modern), colors (white / the C64's own),
+// and the sung line (Highlight, Markers, Reverse, Larger).
+
+const C64_COLORS = ['#000000', '#FFFFFF', '#813338', '#75CEC8', '#8E3C97', '#56AC4D', '#2E2C9B', '#EDF171',
+  '#8E5029', '#553800', '#C46C71', '#4A4A4A', '#7B7B7B', '#A9FF9F', '#706DEB', '#B2B2B2'];
+const YELLOW = '#EDF171', WHITE = '#EAECEF', GREY = '#B2B2B2';
+let lyricIndex = 0;
+let lyricOpts = { font: 'c64', color: 'white', style: 'highlight' };
+let shownScreen = 'album';
+let volume = 1;
+
+function setLyric(i) {
+  if (i === lyricIndex) return;
+  lyricIndex = i;
+  drawLyrics();
+}
+
+/** One lyric line as an element. state: 'past', 'now' or 'next'; px: the C64 font size in page pixels. */
+function lyricLine(line, state, px, big, pxLarge) {
+  const el = document.createElement('div');
+  const c64 = lyricOpts.font !== 'modern';
+  const st = lyricOpts.style;
+  const now = state === 'now';
+  const dim = state === 'past' && (st === 'highlight' || st === 'larger');
+  el.className = 'ly ' + (c64 ? 'c64' : 'modern');
+  const add = (text, color, bg) => {
+    if (!text) return;
+    const sp = document.createElement('span');
+    sp.textContent = text;
+    sp.style.color = color;
+    if (bg) sp.style.background = bg;
+    el.append(sp);
+  };
+  const textOf = (sp) => c64 ? sp[0] : sp[1];
+  const plain = () => c64 ? (line.c || '').padEnd(40, ' ').slice(0, 40) : (line.t || '').trim() || ' ';
+  const colored = (forceColor) => {
+    if (lyricOpts.color !== 'c64' || forceColor) { add(plain(), forceColor || (dim ? GREY : WHITE)); return; }
+    if (!line.s || !line.s.length) { add(c64 ? ' '.repeat(40) : ' ', WHITE); return; }
+    for (const sp of line.s) {
+      const col = C64_COLORS[(sp[2] | 0) & 15];
+      if (sp[3]) add(textOf(sp), '#000000', col); else add(textOf(sp), col);
+    }
+  };
+  if (now && st === 'highlight') add(plain(), YELLOW);
+  else if (now && st === 'reverse' && !line.r) add(plain(), '#000000', YELLOW);
+  else if (now && st === 'markers') {
+    add(c64 ? '>' : '> ', YELLOW);
+    if (c64) { const t = plain(); add(t.slice(1, 39), lyricOpts.color === 'c64' ? WHITE : WHITE); } else colored();
+    add(c64 ? '<' : ' <', YELLOW);
+    if (c64 && lyricOpts.color === 'c64') { el.textContent = ''; add('>', YELLOW); colorRange(el, line, 1, 39); add('<', YELLOW); }
+  } else if (now && st === 'larger') {
+    if (c64) { const t = plain().trim() || ' '; add(t, lyricOpts.color === 'c64' ? firstColor(line) : WHITE); el.style.whiteSpace = 'pre-wrap'; }
+    else colored();
+  } else colored();
+  el.style.fontSize = (now && st === 'larger' ? (pxLarge || px) : px) + 'px';
+  if (!c64 && now && (st === 'highlight' || st === 'larger')) el.style.fontWeight = '700';
+  if (big) el.classList.add('big');
+  return el;
+}
+
+function firstColor(line) {
+  const sp = (line.s || []).find(s => (s[0] || '').trim());
+  return sp ? C64_COLORS[(sp[2] | 0) & 15] : WHITE;
+}
+
+/** C64 text columns a..b of a line in its own colors (for Markers in C64 colors). */
+function colorRange(el, line, a, b) {
+  let col = 0;
+  for (const sp of line.s || []) {
+    const t = sp[0] || '';
+    const from = Math.max(a, col), to = Math.min(b, col + t.length);
+    if (to > from) {
+      const s = document.createElement('span');
+      s.textContent = t.slice(from - col, to - col);
+      const c = C64_COLORS[(sp[2] | 0) & 15];
+      if (sp[3]) { s.style.color = '#000000'; s.style.background = c; } else s.style.color = c;
+      el.append(s);
+    }
+    col += t.length;
+  }
+  if (col < b) { const s = document.createElement('span'); s.textContent = ' '.repeat(b - Math.max(col, a)); el.append(s); }
+}
+
+/** C64 font size (page px) for a scale of n TV pixels per C64 pixel. */
+function c64px(n) { return 8 * n / tvScale(); }
+
+function drawLyrics() {
+  const box = $('lyrLines'), pic = $('picLyrics');
+  box.textContent = '';
+  pic.textContent = '';
+  if (!song || !song.lyrics || !song.lyrics.lines) return;
+  const lines = song.lyrics.lines;
+  const cur = lyricIndex - 1;           // the sung line (index from 0), -1 before the first
+  const c64 = lyricOpts.font !== 'modern';
+  if (shownScreen === 'lyrics' || shownScreen === 'cardlyrics') {
+    const big = shownScreen === 'lyrics';
+    // C64 font: 40 columns on whole TV pixels, as wide as fits.
+    const n = Math.max(1, Math.floor(vw(big ? 97 : 80) * tvScale() / 320));
+    const px = c64 ? c64px(n) : (big ? vw(3.6) : vw(2.4));
+    // Larger: about 1.4 times, still on whole TV pixels for the C64 font.
+    const pxLarge = c64 ? c64px(Math.max(n + 1, Math.round(n * 1.4))) : px * 1.35;
+    const before = big ? 2 : 1, after = big ? 2 : 1;
+    const gap = c64 ? px * 0.5 : px * 0.25;
+    if (cur < 0) {
+      // Before the first word: the opening lines, none sung yet.
+      for (let i = 0; i < Math.min(lines.length, before + 1 + after); i++) {
+        const e = lyricLine(lines[i], 'next', px, big, pxLarge); e.style.margin = (gap / 2) + 'px 0'; box.append(e);
+      }
+      return;
+    }
+    for (let i = cur - before; i <= cur + after; i++) {
+      let e;
+      if (i < 0 || i >= lines.length) {
+        e = document.createElement('div'); e.className = 'ly ' + (c64 ? 'c64' : 'modern');
+        e.style.fontSize = px + 'px'; e.textContent = ' ';
+      } else e = lyricLine(lines[i], i < cur ? 'past' : i === cur ? 'now' : 'next', px, big, pxLarge);
+      e.style.margin = (gap / 2) + 'px 0';
+      box.append(e);
+    }
+    return;
+  }
+  if (shownScreen === 'picture' && song.picture && cur >= 0) {
+    // The bottom two text rows of the picture, at the picture's own scale: the line before and the sung one.
+    const img = $('bigPic');
+    const w = parseFloat(img.style.width) || img.offsetWidth;
+    if (!w) return;
+    const px = w / 40;                   // one C64 character cell, in page pixels
+    for (const i of [cur - 1, cur]) {
+      let e;
+      if (i < 0 || i >= lines.length) {
+        e = document.createElement('div'); e.className = 'ly c64'; e.textContent = ' ';
+      } else {
+        const keep = lyricOpts.font; lyricOpts.font = 'c64';
+        e = lyricLine(lines[i], i === cur ? 'now' : 'past', px, false);
+        lyricOpts.font = keep;
+        if (lyricOpts.style === 'larger') e.style.fontSize = px + 'px'; // the picture's rows stay 8 px tall
+      }
+      e.style.fontSize = px + 'px'; e.style.height = px + 'px'; e.style.overflow = 'hidden';
+      pic.append(e);
+    }
+  }
 }
 
 function startSaver() {
@@ -518,7 +690,7 @@ function showSong(s) {
     $('bg').style.backgroundImage = 'none';
   }
   lengthMs = s.lengthMs || 0;
-  if (!same) { positionMs = 0; posAt = performance.now(); }
+  if (!same) { positionMs = 0; posAt = performance.now(); lyricIndex = 0; drawLyrics(); }
   $('dur').textContent = lengthMs ? fmt(lengthMs) : '';
 }
 
@@ -529,7 +701,11 @@ function fmt(ms) {
 
 function frame() {
   // A song that follows on its own shows up when its first note reaches the TV.
-  while (pending.length && streamSeconds() >= pending[0].at) showSong(pending.shift());
+  // Lyric lines likewise change when the sound they were stamped with plays.
+  while (pending.length && streamSeconds() >= pending[0].at) {
+    const m = pending.shift();
+    if (m.kind === 'lyric') setLyric(m.index); else showSong(m);
+  }
   if (song) {
     const now = playing ? positionMs + (performance.now() - posAt) * speed : positionMs;
     const shown = lengthMs ? Math.min(now, lengthMs) : now;
