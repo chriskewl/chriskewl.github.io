@@ -125,7 +125,7 @@ setInterval(() => {
   if (!el) return;
   if (pcm) {
     el.textContent = 'pcm · ' + (pcm.queued / pcm.rate).toFixed(2) + ' s held · ' + pcm.ctx.state +
-      ' · ' + window.innerWidth + 'x' + window.innerHeight + ' · art ' + $('cover').style.width +
+      ' · ' + window.innerWidth + 'x' + window.innerHeight + ' · dpr ' + (window.devicePixelRatio || 1).toFixed(2) + ' · art ' + Math.round(parseFloat($('cover').style.width) || 0) +
       (lastNote ? ' · ' + lastNote : '');
     return;
   }
@@ -383,18 +383,45 @@ function fitWhole(img, boxW, boxH, div) {
     const d = div || 1;
     const w = img.naturalWidth / d, h = img.naturalHeight / d;
     if (!w || !h) return;
-    // An even number of page pixels per C64 pixel: Chromecasts draw the page at 720p and enlarge it 1.5x for
-    // the TV, so 2 page pixels become exactly 3 TV lines (an odd number would make some rows a line taller).
-    // Never larger than its box: the largest even scale that fits, else a whole one, else just fit the box.
-    const fit = Math.min(boxW / w, boxH / h);
-    let s = Math.floor(fit);
-    // Even scales matter only when the page is drawn at 720p and enlarged 1.5x for the TV.
-    if (window.innerHeight <= 720 && s >= 2 && s % 2) s -= 1;
-    if (s < 1) s = fit;
-    img.style.width = Math.floor(w * s) + 'px';
-    img.style.height = Math.floor(h * s) + 'px';
+    // Whole TV pixels per C64 pixel. The Chromecast lays the page out smaller than the TV (1021 x 574 on a
+    // 1080p TV, about 1.88 TV pixels per page pixel), so the scale is counted in TV pixels, not page pixels.
+    const k = tvScale();
+    let s = Math.floor(Math.min(boxW * k / w, boxH * k / h));
+    if (s < 1) s = Math.min(boxW * k / w, boxH * k / h);
+    img.style.width = (w * s / k) + 'px';
+    img.style.height = (h * s / k) + 'px';
   };
-  if (img.complete && img.naturalWidth) apply(); else img.onload = apply;
+  if (img.complete && img.naturalWidth) apply(); else img.addEventListener('load', apply, { once: true });
+}
+
+/** TV pixels per page pixel. */
+function tvScale() {
+  const dpr = window.devicePixelRatio || 1;
+  if (dpr > 1.01) return dpr;
+  // Some Chromecasts report 1 but still enlarge the page to fill the TV: assume a 1080p picture then.
+  return window.innerHeight < 1000 ? 1080 / window.innerHeight : 1;
+}
+
+/** Puts C64-font text and the sprite bolt on whole TV pixels. */
+function sizeC64Things() {
+  const k = tvScale();
+  document.querySelectorAll('.c64').forEach(el => { el.style.fontSize = (8 * 6 / k) + 'px'; }); // 6 TV px a C64 pixel
+  document.querySelectorAll('svg[viewBox="0 0 40 40"]').forEach(el => {
+    const px = 40 * 4 / k; el.setAttribute('width', px); el.setAttribute('height', px); // 4 TV px a viewBox unit
+  });
+}
+window.addEventListener('load', sizeC64Things);
+window.addEventListener('resize', sizeC64Things);
+setTimeout(sizeC64Things, 0);
+
+/** Tries an image again (the phone may be busy for a moment), then gives up. */
+function loadImg(img, url) {
+  let tries = 0;
+  img.onerror = () => {
+    if (++tries > 4) { lastNote = 'image failed: ' + url.split('/').slice(-2).join('/'); return; }
+    setTimeout(() => { img.src = url + (url.includes('?') ? '&' : '?') + 'r=' + tries; }, 700 * tries);
+  };
+  img.src = url;
 }
 
 function vw(n) { return window.innerWidth * n / 100; }
@@ -483,11 +510,11 @@ function showSong(s) {
   $('credit').textContent = s.credit || '';
   $('credit').style.display = s.credit ? 'block' : 'none';
   if (s.art) {
-    $('cover').src = s.art;
+    if ($('cover').dataset.url !== s.art) { $('cover').dataset.url = s.art; loadImg($('cover'), s.art); }
     fitWhole($('cover'), vw(32), vh(60), 3);
     $('bg').style.backgroundImage = 'url("' + s.art + '")';
   } else {
-    $('cover').removeAttribute('src');
+    $('cover').removeAttribute('src'); delete $('cover').dataset.url;
     $('bg').style.backgroundImage = 'none';
   }
   lengthMs = s.lengthMs || 0;
