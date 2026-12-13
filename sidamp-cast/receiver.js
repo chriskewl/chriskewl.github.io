@@ -433,6 +433,8 @@ function startSaver() {
   if (!saverTimer) {
     hop();
     saverTimer = setInterval(hop, 8000);
+  } else {
+    hop(); // the size may have changed (normal / double): move it to a spot where it fits
   }
 }
 
@@ -445,8 +447,9 @@ function hop() {
   const img = $('saverCard');
   img.style.opacity = '0';
   setTimeout(() => {
-    const w = img.offsetWidth || window.innerWidth * 0.4;
-    const h = img.offsetHeight || w * 120 / 768;
+    // The size fitWhole() gave it (even before the picture has loaded), so it always lands fully on screen.
+    const w = Math.min(window.innerWidth, parseFloat(img.style.width) || img.offsetWidth || window.innerWidth * 0.5);
+    const h = Math.min(window.innerHeight, parseFloat(img.style.height) || img.offsetHeight || w / 8);
     img.style.left = Math.round(Math.random() * Math.max(0, window.innerWidth - w)) + 'px';
     img.style.top = Math.round(Math.random() * Math.max(0, window.innerHeight - h)) + 'px';
     img.style.opacity = '1';
