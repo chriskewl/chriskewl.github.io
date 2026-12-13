@@ -328,9 +328,17 @@ async function startPcm(url, rate, aacUrl) {
     pcm = { ctx, node, abort, rate, played: 0, queued: 0, gaveUp: false };
     node.port.onmessage = (e) => { if (pcm) { pcm.played = e.data.played; pcm.queued = e.data.queued; } };
     ctx.resume().catch(() => {});
-    setTimeout(() => {
-      if (pcm && (pcm.played === 0 || pcm.ctx.state !== 'running')) fallback('pcm: ' + (pcm.ctx.state !== 'running' ? pcm.ctx.state : 'no sound') + ' after 3 s');
-    }, 3000);
+    // Give up on this way only if the phone has been playing for 3 seconds and no sound came through
+    // (casting while paused sends nothing, and that's fine).
+    const dog = setInterval(() => {
+      if (!pcm || pcm.abort !== abort) { clearInterval(dog); return; }
+      if (pcm.played > 0 && pcm.ctx.state === 'running') { clearInterval(dog); return; }
+      if (playing) pcm.playingFor = (pcm.playingFor || 0) + 500; else pcm.playingFor = 0;
+      if (pcm.playingFor >= 3000) {
+        clearInterval(dog);
+        fallback('pcm: ' + (pcm.ctx.state !== 'running' ? pcm.ctx.state : 'no sound') + ' after 3 s of playing');
+      }
+    }, 500);
     const res = await fetch(url, { signal: abort.signal, cache: 'no-store' });
     if (!res.ok || !res.body) throw new Error('no stream');
     const reader = res.body.getReader();
@@ -363,6 +371,28 @@ async function startPcm(url, rate, aacUrl) {
 
 // ---- Screens ---------------------------------------------------------------------------------------
 
+/**
+ * Draws a C64 image at a whole-number scale (in real screen pixels), so every C64 pixel is the same size.
+ * Scaling by, say, 2.9 makes some pixel rows one line taller than others, which shows as seams in text.
+ * [div] says how much the phone already enlarged the image: the 600 x 600 cover is 200 x 200 x 3, and the
+ * title card comes at 4 times the C64 size; the whole picture comes at its C64 size (div 1).
+ */
+function fitWhole(img, boxW, boxH, div) {
+  const apply = () => {
+    const d = div || 1;
+    const w = img.naturalWidth / d, h = img.naturalHeight / d;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    const s = Math.max(1, Math.floor(Math.min(boxW * dpr / w, boxH * dpr / h)));
+    img.style.width = (w * s / dpr) + 'px';
+    img.style.height = (h * s / dpr) + 'px';
+  };
+  if (img.complete && img.naturalWidth) apply(); else img.onload = apply;
+}
+
+function vw(n) { return window.innerWidth * n / 100; }
+function vh(n) { return window.innerHeight * n / 100; }
+
 let screen = 'album';
 let saverSize = 1;
 let saverTimer = null;
@@ -384,8 +414,9 @@ function render() {
     const big = $('bigPic');
     big.src = s.picture || s.art;
     big.classList.toggle('square', !s.picture);
+    fitWhole(big, vw(92), vh(79), s.picture ? 1 : 3);
   }
-  if (which === 'card') $('bigCard').src = s.card;
+  if (which === 'card') { $('bigCard').src = s.card; fitWhole($('bigCard'), vw(92), vh(60), 4); }
   if (which === 'screensaver') startSaver(); else stopSaver();
 }
 
@@ -393,7 +424,8 @@ function startSaver() {
   const img = $('saverCard');
   const src = song.card || song.art;
   if (img.getAttribute('src') !== src) img.src = src;
-  img.style.width = song.card ? (saverSize === 2 ? '81vw' : '40.6vw') : (saverSize === 2 ? '36vw' : '18vw');
+  if (song.card) fitWhole(img, vw(saverSize === 2 ? 82 : 41), vh(90), 4);
+  else fitWhole(img, vw(saverSize === 2 ? 36 : 18), vh(60), 3);
   if (!saverTimer) {
     hop();
     saverTimer = setInterval(hop, 8000);
@@ -439,6 +471,7 @@ function showSong(s) {
   $('credit').style.display = s.credit ? 'block' : 'none';
   if (s.art) {
     $('cover').src = s.art;
+    fitWhole($('cover'), vw(30), vh(56), 3);
     $('bg').style.backgroundImage = 'url("' + s.art + '")';
   } else {
     $('cover').removeAttribute('src');
