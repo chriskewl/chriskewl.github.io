@@ -26,7 +26,7 @@ Phone to TV:
 | `song` | `title`, `artist`, `credit`, `art`, `picture`, `card`, `lengthMs`, `lyricsUrl`, `at` | The song's details. `at` = the stream second of its first note: the TV switches the screen when its sound reaches that point, so a song that follows on its own changes title right on time. Leave `at` out to show it now. |
 | `state` | `playing`, `positionMs`, `speed` | Play or pause, and where the song is (the TV moves the time bar between updates at `speed`). |
 | `lyric` | `index`, `at` | The sung line (the song's FLG count; line n, from 1, while it is n) from stream second `at` on. |
-| `screen` | `screen`, `size`, `lyricFont`, `lyricColor`, `lyricStyle` | What the TV shows (album, picture, card, cardlyrics, lyrics, screensaver), the screensaver size, and the phone's lyric settings (c64/modern, white/c64, highlight/markers/reverse/larger). |
+| `screen` | `screen`, `size`, `lyricFont`, `lyricColor`, `lyricStyle` | What the TV shows (album, picture, piclyrics, card, cardlyrics, lyrics, screensaver), the screensaver size, and the phone's lyric settings (c64/modern, white/c64, highlight/markers/reverse/larger). |
 | `volume` | `level` | The page's own volume, 0 to 1. |
 | `flush` | | A jump on the phone (skip, seek): drop what's buffered and play from the live edge. |
 | `stop` | | Casting stopped: close the page. |

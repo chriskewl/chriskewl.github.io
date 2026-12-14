@@ -400,6 +400,7 @@ function fitWhole(img, boxW, boxH, div) {
     // 1080p TV, about 1.88 TV pixels per page pixel), so the scale is counted in TV pixels, not page pixels.
     const k = tvScale();
     let s = Math.floor(Math.min(boxW * k / w, boxH * k / h));
+    if (needsEven() && s >= 2 && s % 2) s -= 1;
     if (s < 1) s = Math.min(boxW * k / w, boxH * k / h);
     img.style.width = (w * s / k) + 'px';
     img.style.height = (h * s / k) + 'px';
@@ -407,6 +408,12 @@ function fitWhole(img, boxW, boxH, div) {
   };
   if (img.complete && img.naturalWidth) apply(); else img.addEventListener('load', apply, { once: true });
 }
+
+/**
+ * True when the Chromecast draws the page at 720p and stretches it 1.5x for the TV: then only an even number of
+ * drawn pixels per C64 pixel lands on whole TV lines (2 drawn pixels = 3 TV lines).
+ */
+function needsEven() { return window.innerHeight * tvScale() < 1000; }
 
 /** TV pixels per page pixel. */
 function tvScale() {
@@ -449,6 +456,10 @@ let saverTimer = null;
 function render() {
   const s = song;
   let which = screen;
+  if (which === 'piclyrics' && !(s.lyrics || s.lyricsUrl)) which = 'picture';
+  if (which === 'piclyrics' && !s.picture) which = s.art ? 'picture' : 'album';
+  const withWords = which === 'piclyrics';
+  if (withWords) which = 'picture';
   if (which === 'picture' && !s.picture && !s.art) which = 'album';
   if ((which === 'card' || which === 'screensaver') && !s.card && !s.art) which = 'album';
   if (which === 'card' && !s.card) which = 'picture';
@@ -456,7 +467,7 @@ function render() {
   const hasWords = !!(s.lyrics || s.lyricsUrl);
   if (which === 'cardlyrics' && !hasWords) which = s.card ? 'card' : 'album';
   if (which === 'lyrics' && !hasWords) which = 'album';
-  shownScreen = which;
+  shownScreen = withWords ? 'piclyrics' : which;
   $('stage').classList.toggle('hidden', which !== 'album');
   $('picScreen').classList.toggle('hidden', which !== 'picture');
   $('cardScreen').classList.toggle('hidden', which !== 'card');
@@ -524,7 +535,8 @@ function lyricLine(line, state, px, big, pxLarge) {
     if (!line.s || !line.s.length) { add(c64 ? ' '.repeat(40) : ' ', WHITE); return; }
     for (const sp of line.s) {
       const col = C64_COLORS[(sp[2] | 0) & 15];
-      if (sp[3]) add(textOf(sp), '#000000', col); else add(textOf(sp), col);
+      // In the C64 font a reversed span already uses the reversed characters: only its color, as on the phone.
+      if (sp[3] && !c64) add(textOf(sp), '#000000', col); else add(textOf(sp), col);
     }
   };
   if (now && st === 'highlight') add(plain(), YELLOW);
@@ -559,7 +571,7 @@ function colorRange(el, line, a, b) {
       const s = document.createElement('span');
       s.textContent = t.slice(from - col, to - col);
       const c = C64_COLORS[(sp[2] | 0) & 15];
-      if (sp[3]) { s.style.color = '#000000'; s.style.background = c; } else s.style.color = c;
+      s.style.color = c;   // C64 font: reversed characters are already reversed
       el.append(s);
     }
     col += t.length;
@@ -581,10 +593,13 @@ function drawLyrics() {
   if (shownScreen === 'lyrics' || shownScreen === 'cardlyrics') {
     const big = shownScreen === 'lyrics';
     // C64 font: 40 columns on whole TV pixels, as wide as fits.
-    const n = Math.max(1, Math.floor(vw(big ? 97 : 80) * tvScale() / 320));
+    let n = Math.max(1, Math.floor(vw(big ? 97 : 80) * tvScale() / 320));
+    if (needsEven() && n >= 2 && n % 2) n -= 1;
     const px = c64 ? c64px(n) : (big ? vw(3.6) : vw(2.4));
     // Larger: about 1.4 times, still on whole TV pixels for the C64 font.
-    const pxLarge = c64 ? c64px(Math.max(n + 1, Math.round(n * 1.4))) : px * 1.35;
+    let nLarge = Math.max(n + 1, Math.round(n * 1.4));
+    if (needsEven() && nLarge % 2) nLarge += 1;
+    const pxLarge = c64 ? c64px(nLarge) : px * 1.35;
     const before = big ? 2 : 1, after = big ? 2 : 1;
     // Every row has a fixed height (the sung one room for two lines when Larger), so the block never
     // changes size and the title card above it stays put. Before the first word the sung row is empty.
@@ -600,7 +615,7 @@ function drawLyrics() {
     }
     return;
   }
-  if (shownScreen === 'picture' && song.picture && cur >= 0) {
+  if (shownScreen === 'piclyrics' && song.picture && cur >= 0) {
     // The bottom two text rows of the picture, at the picture's own scale: the line before and the sung one.
     const img = $('bigPic');
     const w = parseFloat(img.style.width) || img.offsetWidth;
