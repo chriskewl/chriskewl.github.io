@@ -410,19 +410,12 @@ function fitWhole(img, boxW, boxH, div) {
 }
 
 /**
- * Chromecasts draw the page on a 1280 x 720 surface and stretch it 1.5x for a 1080p TV. The page's own size
- * varies (961 x 540, 1021 x 574 seen on Chris's) and devicePixelRatio isn't always the true ratio, so on such a
- * surface we count from its real height: 720 / page height. Only even numbers of surface pixels per C64 pixel
- * land on whole TV lines (2 surface pixels = 3 TV lines).
+ * Drawing pixels per page pixel: what the Chromecast reports (devicePixelRatio). Found on Chris's Chromecast:
+ * at 1021 x 574 (x1.33) whole scales, odd ones too, look clean; at 961 x 540 (x1.33 = exactly 720 tall) it draws at
+ * 720p and stretches 1.5x for the TV, and then only even scales land on whole TV lines.
  */
-function on720() { return window.innerHeight * (window.devicePixelRatio || 1) < 1000; }
-function needsEven() { return on720(); }
-
-/** Drawing-surface pixels per page pixel. */
-function tvScale() {
-  if (on720()) return 720 / window.innerHeight;
-  return window.devicePixelRatio || 1;
-}
+function tvScale() { return window.devicePixelRatio || 1; }
+function needsEven() { return Math.abs(window.innerHeight * tvScale() - 720) < 8; }
 
 /** Puts C64-font text and the sprite bolt on whole TV pixels. */
 function sizeC64Things() {
