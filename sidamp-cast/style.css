@@ -22,8 +22,8 @@ body { font-family: Roboto, "Google Sans", Inter, system-ui, sans-serif; color: 
 #picScreen { position: absolute; left: 0; right: 0; top: 2vh; bottom: 13vh; display: flex; align-items: center; justify-content: center; }
 #bigPic { image-rendering: pixelated; box-shadow: 0 2vw 6vw #000000AA; display: block; }
 #picBox { position: relative; }
-/* Lyrics on the Picture screen: the bottom two text rows, the way Sidplayer's picture players showed the words. */
-#picLyrics { position: absolute; left: 0; right: 0; bottom: 0; background: #000000; }
+/* Picture and lyrics: two text rows under the picture, at its scale, the way Sidplayer showed the words. */
+#picLyrics { width: 100%; background: #000000; }
 #picLyrics:empty { display: none; }
 /* Title card and lyrics / Big lyrics */
 #lyrScreen { position: absolute; left: 0; right: 0; top: 4vh; bottom: 15vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; }

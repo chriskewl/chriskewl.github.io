@@ -410,17 +410,18 @@ function fitWhole(img, boxW, boxH, div) {
 }
 
 /**
- * True when the Chromecast draws the page at 720p and stretches it 1.5x for the TV: then only an even number of
- * drawn pixels per C64 pixel lands on whole TV lines (2 drawn pixels = 3 TV lines).
+ * Chromecasts draw the page on a 1280 x 720 surface and stretch it 1.5x for a 1080p TV. The page's own size
+ * varies (961 x 540, 1021 x 574 seen on Chris's) and devicePixelRatio isn't always the true ratio, so on such a
+ * surface we count from its real height: 720 / page height. Only even numbers of surface pixels per C64 pixel
+ * land on whole TV lines (2 surface pixels = 3 TV lines).
  */
-function needsEven() { return window.innerHeight * tvScale() < 1000; }
+function on720() { return window.innerHeight * (window.devicePixelRatio || 1) < 1000; }
+function needsEven() { return on720(); }
 
-/** TV pixels per page pixel. */
+/** Drawing-surface pixels per page pixel. */
 function tvScale() {
-  const dpr = window.devicePixelRatio || 1;
-  if (dpr > 1.01) return dpr;
-  // Some Chromecasts report 1 but still enlarge the page to fill the TV: assume a 1080p picture then.
-  return window.innerHeight < 1000 ? 1080 / window.innerHeight : 1;
+  if (on720()) return 720 / window.innerHeight;
+  return window.devicePixelRatio || 1;
 }
 
 /** Puts C64-font text and the sprite bolt on whole TV pixels. */
@@ -479,7 +480,8 @@ function render() {
     const big = $('bigPic');
     big.src = s.picture || s.art;
     big.classList.toggle('square', !s.picture);
-    fitWhole(big, vw(92), vh(85), s.picture ? 1 : 3); // 3x a C64 picture (600 px tall) fits a 720p TV
+    // With lyrics, two text rows go under the picture: leave room for them (16 of the picture's 200 rows).
+    fitWhole(big, vw(92), vh(85) * (withWords ? 200 / 216 : 1), s.picture ? 1 : 3);
   }
   if (which === 'card') { $('bigCard').src = s.card; fitWhole($('bigCard'), vw(92), vh(60), 4); }
   if (which === 'cardlyrics') {
@@ -582,6 +584,16 @@ function colorRange(el, line, a, b) {
 /** C64 font size (page px) for a scale of n TV pixels per C64 pixel. */
 function c64px(n) { return 8 * n / tvScale(); }
 
+/** The longest line of a song's lyrics, in C64 columns, without the padding around it. */
+function longestLine(lines) {
+  let m = 1;
+  for (const l of lines) {
+    const t = (l.s && l.s.length ? l.s.map(sp => sp[0] || '').join('') : (l.c || '')).replace(/\s+$/, '').replace(/^\s+/, '');
+    m = Math.max(m, t.length);
+  }
+  return Math.min(40, m);
+}
+
 function drawLyrics() {
   const box = $('lyrLines'), pic = $('picLyrics');
   box.textContent = '';
@@ -593,7 +605,8 @@ function drawLyrics() {
   if (shownScreen === 'lyrics' || shownScreen === 'cardlyrics') {
     const big = shownScreen === 'lyrics';
     // C64 font: 40 columns on whole TV pixels, as wide as fits.
-    let n = Math.max(1, Math.floor(vw(big ? 97 : 80) * tvScale() / 320));
+    // As large as the song's longest line allows (most lines are shorter than the full 40 columns).
+    let n = Math.max(1, Math.floor(vw(big ? 96 : 92) * tvScale() / (8 * longestLine(lines))));
     if (needsEven() && n >= 2 && n % 2) n -= 1;
     const px = c64 ? c64px(n) : (big ? vw(3.6) : vw(2.4));
     // Larger: about 1.4 times, still on whole TV pixels for the C64 font.
@@ -615,8 +628,9 @@ function drawLyrics() {
     }
     return;
   }
-  if (shownScreen === 'piclyrics' && song.picture && cur >= 0) {
-    // The bottom two text rows of the picture, at the picture's own scale: the line before and the sung one.
+  if (shownScreen === 'piclyrics' && song.picture) {
+    // Two text rows right under the picture, at the picture's own scale: the line before and the sung one.
+    // (Blank before the first word, so the picture doesn't move when the words start.)
     const img = $('bigPic');
     const w = parseFloat(img.style.width) || img.offsetWidth;
     if (!w) return;
@@ -690,6 +704,10 @@ function showSong(s) {
   fetchLyrics(s);
   // The phone repeats the song every few seconds: the same song again only refreshes its details.
   const same = song && song.title === s.title && song.artist === s.artist && song.lengthMs === s.lengthMs;
+  // The phone resends the song every few seconds with new image addresses: for the same song keep the ones
+  // already shown, or the background and pictures reload and flicker.
+  if (same) for (const k of ['art', 'picture', 'card']) if (song[k] && s[k]) s[k] = song[k];
+  if (same && song.lyrics && s.lyricsUrl === song.lyricsUrl) s.lyrics = song.lyrics;
   song = s;
   $('wait').classList.add('hidden');
   render();
