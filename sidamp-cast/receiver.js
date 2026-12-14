@@ -130,11 +130,12 @@ let feeder = null;       // the current Media Source feed, or null when the play
 let mode = '';           // 'feed' or 'address', shown in the status line
 let lastNote = '';
 
-/** A small status line in the corner (for testing; it says how the sound is playing). */
+/** A small status line in the corner, for testing only: shown when the page is opened with ?debug=1. */
+const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 function status(note) { if (note) lastNote = note; }
 setInterval(() => {
   const el = document.getElementById('status');
-  if (!el) return;
+  if (!el || !DEBUG) return;
   if (pcm) {
     el.textContent = 'pcm · ' + (pcm.queued / pcm.rate).toFixed(2) + ' s held · ' + pcm.ctx.state +
       ' · ly ' + (song && song.lyrics ? song.lyrics.lines.length + '/' + lyricIndex : (song && song.lyricsUrl ? 'loading' : '-')) +
