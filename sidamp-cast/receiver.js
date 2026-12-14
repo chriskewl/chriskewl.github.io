@@ -71,7 +71,9 @@ function handle(msg, senderId) {
       else pending.push(Object.assign({ kind: 'song' }, msg));
       break;
     case 'lyric':    // {index, at}: the sung line (the song's FLG count) from that stream second on
-      if (msg.at === undefined || msg.at === null || streamSeconds() >= msg.at) setLyric(msg.index);
+      // A line stamped far ahead of our sound clock means the clocks disagree (the stream restarted, or
+      // the AAC fallback counts differently): show it now rather than wait for a moment that never comes.
+      if (msg.at === undefined || msg.at === null || streamSeconds() >= msg.at || msg.at - streamSeconds() > 4) setLyric(msg.index);
       else pending.push({ kind: 'lyric', index: msg.index, at: msg.at });
       break;
     case 'volume':   // {level 0..1}: the page turns its own sound up or down
@@ -135,6 +137,7 @@ setInterval(() => {
   if (!el) return;
   if (pcm) {
     el.textContent = 'pcm · ' + (pcm.queued / pcm.rate).toFixed(2) + ' s held · ' + pcm.ctx.state +
+      ' · ly ' + (song && song.lyrics ? song.lyrics.lines.length + '/' + lyricIndex : (song && song.lyricsUrl ? 'loading' : '-')) +
       ' · ' + window.innerWidth + 'x' + window.innerHeight + ' · dpr ' + (window.devicePixelRatio || 1).toFixed(2) + ' · art ' + Math.round(parseFloat($('cover').style.width) || 0) +
       (lastNote ? ' · ' + lastNote : '');
     return;
@@ -474,7 +477,8 @@ function render() {
     big.src = s.picture || s.art;
     big.classList.toggle('square', !s.picture);
     // With lyrics, two text rows go under the picture: leave room for them (16 of the picture's 200 rows).
-    fitWhole(big, vw(92), vh(85) * (withWords ? 200 / 216 : 1), s.picture ? 1 : 3);
+    $('picScreen').classList.toggle('words', withWords);
+    fitWhole(big, vw(92), (withWords ? vh(86) : vh(85)) * (withWords ? 200 / 216 : 1), s.picture ? 1 : 3);
   }
   if (which === 'card') { $('bigCard').src = s.card; fitWhole($('bigCard'), vw(92), vh(60), 4); }
   if (which === 'cardlyrics') {
@@ -741,6 +745,8 @@ function fmt(ms) {
 function frame() {
   // A song that follows on its own shows up when its first note reaches the TV.
   // Lyric lines likewise change when the sound they were stamped with plays.
+  // Anything stuck more than 4 s ahead of our clock (clocks disagree): take it now.
+  if (pending.length && pending[0].at - streamSeconds() > 4) pending[0].at = streamSeconds();
   while (pending.length && streamSeconds() >= pending[0].at) {
     const m = pending.shift();
     if (m.kind === 'lyric') setLyric(m.index); else showSong(m);

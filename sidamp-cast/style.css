@@ -48,3 +48,5 @@ body { font-family: Roboto, "Google Sans", Inter, system-ui, sans-serif; color: 
 #cSub { margin: 0.3vw 0 0; font-size: 1.45vw; color: #B4B6C2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #cSub span { color: #EDF171; }
 #cTime { font-size: 1.45vw; color: #9A9CAB; font-variant-numeric: tabular-nums; }
+/* Picture and lyrics: a little more height (the picture at 3x plus two rows clears the title in the corner). */
+#picScreen.words { top: 0.5vh; bottom: 13.5vh; }
