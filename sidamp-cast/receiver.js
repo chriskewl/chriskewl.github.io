@@ -454,7 +454,8 @@ function render() {
   const s = song;
   let which = screen;
   if (which === 'piclyrics' && !(s.lyrics || s.lyricsUrl)) which = 'picture';
-  if (which === 'piclyrics' && !s.picture) which = s.art ? 'picture' : 'album';
+  // No picture: the words still show, under the title card (or large, without one).
+  if (which === 'piclyrics' && !s.picture) which = s.card ? 'cardlyrics' : 'lyrics';
   const withWords = which === 'piclyrics';
   if (withWords) which = 'picture';
   if (which === 'picture' && !s.picture && !s.art) which = 'album';
