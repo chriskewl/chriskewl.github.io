@@ -20,6 +20,10 @@ img{max-width:100%}
 a{color:#0062C4}a:hover{color:#000}
 .pat-teal{background:#4AA3B8 url(assets/pattern-teal.webp) repeat;background-size:1100px}
 .pat-green{background:#66B596 url(assets/pattern-green.webp) repeat;background-size:1100px}
+@keyframes livepulse{0%,100%{opacity:1}50%{opacity:.35}}
+.live-dot{animation:livepulse 1.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.live-dot{animation:none}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 </style>
 </head>
 <body>
@@ -31,9 +35,18 @@ a{color:#0062C4}a:hover{color:#000}
 <a href="#rotation" style="color: #000; text-decoration: none; padding: 12px">The Rotation</a>
 <a href="#tracks" style="color: #000; text-decoration: none; padding: 12px">Additional Tracks</a>
 <a href="#about" style="color: #000; text-decoration: none; padding: 12px">About</a>
-<a href="https://github.com/chriskewl" style="color: #000; text-decoration: none; padding: 12px">GitHub</a>
-<a href="https://youfind.us/@chriskewl" style="color: #000; text-decoration: none; padding: 12px">YouFind</a>
+<a href="https://github.com/chriskewl" target="_blank" rel="noopener" style="color: #000; text-decoration: none; padding: 12px">GitHub<span class="sr-only"> (opens in a new tab)</span></a>
+<a href="https://youfind.us/@chriskewl" target="_blank" rel="noopener" style="color: #000; text-decoration: none; padding: 12px">YouFind<span class="sr-only"> (opens in a new tab)</span></a>
 </nav>
+</div>
+<div id="live-strip" hidden style="background: #FFFFFF; border-bottom: 4px solid #000; padding: 14px 5%">
+<div style="max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between">
+<p style="margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 17px">
+<span style="display: inline-flex; align-items: center; gap: 8px; font-family: 'Lilita One', sans-serif; font-size: 20px; color: #C8103F"><span class="live-dot" style="display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #E8205A; border: 2px solid #000"></span>LIVE ON TWITCH</span>
+<span>I'm streaming right now. Come hang out!</span>
+</p>
+<a href="https://twitch.tv/chriskewl" target="_blank" rel="noopener" style="flex: 0 0 auto; font-weight: 700; font-size: 15px; color: #000; background: #FFDE72; border: 3px solid #000; border-radius: 999px; box-shadow: 4px 4px 0 #000; text-decoration: none; padding: 10px 18px">Watch on Twitch<span class="sr-only"> (opens in a new tab)</span></a>
+</div>
 </div>
 
 <section class="pat-teal" style="padding: 48px 5% 72px">
@@ -60,7 +73,7 @@ a{color:#0062C4}a:hover{color:#000}
 <h3 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 36px; line-height: 1.05">YouFind.us</h3>
 <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #333">Lost-and-found tags for the things you love. Whoever finds your stuff can reach you without ever seeing your contact details.</p>
 </div>
-<a href="https://youfind.us" style="flex: 0 0 auto; font-weight: 700; font-size: 16px; color: #000; background: #FFDE72; border: 3px solid #000; text-decoration: none; padding: 14px 20px; border-radius: 999px">Visit YouFind.us</a>
+<a href="https://youfind.us" target="_blank" rel="noopener" style="flex: 0 0 auto; font-weight: 700; font-size: 16px; color: #000; background: #FFDE72; border: 3px solid #000; text-decoration: none; padding: 14px 20px; border-radius: 999px">Visit YouFind.us<span class="sr-only"> (opens in a new tab)</span></a>
 </article>
 
 <div style="background: #FFFFFF; border: 4px solid #000; border-radius: 20px; box-shadow: 10px 10px 0 #000; overflow: hidden">
@@ -70,37 +83,37 @@ a{color:#0062C4}a:hover{color:#000}
 <p style="margin: 0; flex: 0 0 44px; font-family: 'Lilita One', sans-serif; font-size: 28px; color: #0062C4">02</p>
 <div style="flex: 1 1 360px"><h3 style="margin: 0; font-size: 20px; font-weight: 700">CGSC Indexer</h3><p style="margin: 4px 0 0; font-size: 15px; color: #333">A Windows tool that catalogs the CGSC song archive folder by folder, writing song details into an index file that players can read.</p></div>
 <p style="margin: 0; font-size: 13px; font-weight: 700; background: #6FF0A0; border: 2px solid #000; border-radius: 999px; padding: 4px 10px">1.0R2</p>
-<a href="https://github.com/chriskewl/cgsc-indexer" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub</a>
+<a href="https://github.com/chriskewl/cgsc-indexer" target="_blank" rel="noopener" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub<span class="sr-only"> (opens in a new tab)</span></a>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 18px 28px; border-bottom: 2px solid #000">
 <p style="margin: 0; flex: 0 0 44px; font-family: 'Lilita One', sans-serif; font-size: 28px; color: #0062C4">03</p>
 <div style="flex: 1 1 360px"><h3 style="margin: 0; font-size: 20px; font-weight: 700">SIDAmp CBM</h3><p style="margin: 4px 0 0; font-size: 15px; color: #333">A stereo player for Compute!'s Sidplayer songs (.MUS/.STR) on Commodore machines: the C64, the C64 Ultimate and, coming later, the C128. Comes with SIDAmp Studio, for title cards, lyrics and lyric sync on .MUS and .SAX songs.</p></div>
 <p style="margin: 0; font-size: 13px; font-weight: 700; background: #6FF0A0; border: 2px solid #000; border-radius: 999px; padding: 4px 10px">1.0R1</p>
-<a href="https://github.com/chriskewl/sidamp-cbm" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub</a>
+<a href="https://github.com/chriskewl/sidamp-cbm" target="_blank" rel="noopener" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub<span class="sr-only"> (opens in a new tab)</span></a>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 18px 28px; border-bottom: 2px solid #000">
 <p style="margin: 0; flex: 0 0 44px; font-family: 'Lilita One', sans-serif; font-size: 28px; color: #0062C4">04</p>
 <div style="flex: 1 1 360px"><h3 style="margin: 0; font-size: 20px; font-weight: 700">SIDAmp for Android</h3><p style="margin: 4px 0 0; font-size: 15px; color: #333">SIDAmp on your phone. Plays .SAX songs and classic Sidplayer (.MUS/.STR) files.</p></div>
 <p style="margin: 0; font-size: 13px; font-weight: 700; background: #6FF0A0; border: 2px solid #000; border-radius: 999px; padding: 4px 10px">1.0R4</p>
-<a href="https://github.com/chriskewl/sidamp-android" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub</a>
+<a href="https://github.com/chriskewl/sidamp-android" target="_blank" rel="noopener" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub<span class="sr-only"> (opens in a new tab)</span></a>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 18px 28px; border-bottom: 2px solid #000">
 <p style="margin: 0; flex: 0 0 44px; font-family: 'Lilita One', sans-serif; font-size: 28px; color: #0062C4">05</p>
 <div style="flex: 1 1 360px"><h3 style="margin: 0; font-size: 20px; font-weight: 700">SIDAmp Desktop</h3><p style="margin: 4px 0 0; font-size: 15px; color: #333">A standalone player with the tools built in, for Windows, Mac and Linux.</p></div>
 <p style="margin: 0; font-size: 13px; font-weight: 700; background: #FFFFFF; border: 2px solid #000; border-radius: 999px; padding: 4px 10px">Planned</p>
-<a href="https://github.com/chriskewl/sidamp-desktop" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub</a>
+<a href="https://github.com/chriskewl/sidamp-desktop" target="_blank" rel="noopener" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub<span class="sr-only"> (opens in a new tab)</span></a>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 18px 28px; border-bottom: 2px solid #000">
 <p style="margin: 0; flex: 0 0 44px; font-family: 'Lilita One', sans-serif; font-size: 28px; color: #0062C4">06</p>
 <div style="flex: 1 1 360px"><h3 style="margin: 0; font-size: 20px; font-weight: 700">StrikeTerm Ultimate</h3><p style="margin: 4px 0 0; font-size: 15px; color: #333">A bigger, faster take on the classic Striketerm 2014, rebuilt for the C64 Ultimate. Connects to BBSes over the network, with PETSCII and ANSI support.</p></div>
 <p style="margin: 0; font-size: 13px; font-weight: 700; background: #6FF0A0; border: 2px solid #000; border-radius: 999px; padding: 4px 10px">0.4</p>
-<a href="https://github.com/chriskewl/striketerm-ultimate" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub</a>
+<a href="https://github.com/chriskewl/striketerm-ultimate" target="_blank" rel="noopener" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub<span class="sr-only"> (opens in a new tab)</span></a>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 18px 28px">
 <p style="margin: 0; flex: 0 0 44px; font-family: 'Lilita One', sans-serif; font-size: 28px; color: #0062C4">07</p>
 <div style="flex: 1 1 360px"><h3 style="margin: 0; font-size: 20px; font-weight: 700">C64U 2600</h3><p style="margin: 4px 0 0; font-size: 15px; color: #333">Atari 2600 games on the C64 Ultimate and Ultimate 64, picked from one menu. The first release ships with Strike Zone Xmas.</p></div>
 <p style="margin: 0; font-size: 13px; font-weight: 700; background: #6FF0A0; border: 2px solid #000; border-radius: 999px; padding: 4px 10px">0.1R0</p>
-<a href="https://github.com/chriskewl/c64u-2600" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub</a>
+<a href="https://github.com/chriskewl/c64u-2600" target="_blank" rel="noopener" style="font-size: 15px; font-weight: 700; padding: 10px 0">GitHub<span class="sr-only"> (opens in a new tab)</span></a>
 </div>
 
 
@@ -117,7 +130,7 @@ a{color:#0062C4}a:hover{color:#000}
 <p style="margin: 6px 0 0; font-size: 17px; line-height: 1.5; color: #222">This is my Dunkin' fund. Every tip helps me get a large cold brew every morning!</p>
 </div>
 </div>
-<a href="https://ko-fi.com/chriskewl" style="flex: 0 0 auto; font-weight: 700; font-size: 16px; color: #000; background: #FFDE72; border: 3px solid #000; border-radius: 999px; box-shadow: 4px 4px 0 #000; text-decoration: none; padding: 14px 22px">Buy me a coffee on Ko-fi</a>
+<a href="https://ko-fi.com/chriskewl" target="_blank" rel="noopener" style="flex: 0 0 auto; font-weight: 700; font-size: 16px; color: #000; background: #FFDE72; border: 3px solid #000; border-radius: 999px; box-shadow: 4px 4px 0 #000; text-decoration: none; padding: 14px 22px">Buy me a coffee on Ko-fi<span class="sr-only"> (opens in a new tab)</span></a>
 </div>
 </section>
 
@@ -130,19 +143,19 @@ a{color:#0062C4}a:hover{color:#000}
 <p style="margin: 0; align-self: flex-start; font-family: 'Lilita One', sans-serif; font-size: 16px; background: #0083FF; color: #000; border: 3px solid #000; border-radius: 10px; padding: 6px 10px">B1</p>
 <h3 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 26px; line-height: 1.1">Lock-On 2600 / 7800</h3>
 <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #333">The tight cart fix for 2600 games. Third-party carts that won't seat in your 2600 or 7800? Clip on a Lock-On and plug it in. No modding needed.</p>
-<a href="https://aquietalcove.com/products/lock-on-2600" style="margin-top: auto; align-self: flex-start; font-weight: 700; font-size: 15px; color: #000; background: #FFDE72; border: 3px solid #000; text-decoration: none; padding: 10px 16px; border-radius: 999px">Get a Lock-On</a>
+<a href="https://aquietalcove.com/products/lock-on-2600" target="_blank" rel="noopener" style="margin-top: auto; align-self: flex-start; font-weight: 700; font-size: 15px; color: #000; background: #FFDE72; border: 3px solid #000; text-decoration: none; padding: 10px 16px; border-radius: 999px">Get a Lock-On<span class="sr-only"> (opens in a new tab)</span></a>
 </article>
 <article style="background: #FFFFFF; border: 4px solid #000; border-radius: 20px; box-shadow: 8px 8px 0 #000; padding: 24px; display: flex; flex-direction: column; gap: 10px">
 <p style="margin: 0; align-self: flex-start; font-family: 'Lilita One', sans-serif; font-size: 16px; background: #0083FF; color: #000; border: 3px solid #000; border-radius: 10px; padding: 6px 10px">B2</p>
 <h3 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 26px; line-height: 1.1">RackSlide</h3>
 <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #333">3D-printable drawers for 6", 10" and 19" racks.</p>
-<a href="https://www.printables.com/@ChrisKewl/collections/2849415" style="margin-top: auto; align-self: flex-start; font-weight: 700; font-size: 15px; color: #000; background: #FFDE72; border: 3px solid #000; text-decoration: none; padding: 10px 16px; border-radius: 999px">See it on Printables</a>
+<a href="https://www.printables.com/@ChrisKewl/collections/2849415" target="_blank" rel="noopener" style="margin-top: auto; align-self: flex-start; font-weight: 700; font-size: 15px; color: #000; background: #FFDE72; border: 3px solid #000; text-decoration: none; padding: 10px 16px; border-radius: 999px">See it on Printables<span class="sr-only"> (opens in a new tab)</span></a>
 </article>
 <article style="background: #FFFFFF; border: 4px solid #000; border-radius: 20px; box-shadow: 8px 8px 0 #000; padding: 24px; display: flex; flex-direction: column; gap: 10px">
 <p style="margin: 0; align-self: flex-start; font-family: 'Lilita One', sans-serif; font-size: 16px; background: #0083FF; color: #000; border: 3px solid #000; border-radius: 10px; padding: 6px 10px">B3</p>
 <h3 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 26px; line-height: 1.1">LoRa / Mesh Devices</h3>
 <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #333">I'm part of the NTXMesh community, building several mesh nodes I hope to show off soon.</p>
-<a href="https://ntxmesh.com/" style="margin-top: auto; align-self: flex-start; font-weight: 700; font-size: 15px; color: #000; background: #FFDE72; border: 3px solid #000; text-decoration: none; padding: 10px 16px; border-radius: 999px">Visit NTXMesh</a>
+<a href="https://ntxmesh.com/" target="_blank" rel="noopener" style="margin-top: auto; align-self: flex-start; font-weight: 700; font-size: 15px; color: #000; background: #FFDE72; border: 3px solid #000; text-decoration: none; padding: 10px 16px; border-radius: 999px">Visit NTXMesh<span class="sr-only"> (opens in a new tab)</span></a>
 </article>
 </div>
 </div>
@@ -178,10 +191,21 @@ a{color:#0062C4}a:hover{color:#000}
 <footer style="background: #000; color: #FFFFFF; padding: 28px 5%">
 <div style="max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; font-size: 15px">
 <p style="margin: 0">© 2026 Chris Kewl · Thanks for listening!</p>
-<p style="margin: 0"><a href="https://github.com/chriskewl" style="color: #FFDE72">GitHub</a> · <a href="https://www.printables.com/@ChrisKewl/collections/2849415" style="color: #FFDE72">Printables</a> · <a href="https://ko-fi.com/chriskewl" style="color: #FFDE72">Ko-fi</a> · <a href="https://youfind.us/@chriskewl" style="color: #FFDE72">YouFind</a></p>
+<p style="margin: 0"><a href="https://github.com/chriskewl" target="_blank" rel="noopener" style="color: #FFDE72">GitHub<span class="sr-only"> (opens in a new tab)</span></a> · <a href="https://www.printables.com/@ChrisKewl/collections/2849415" target="_blank" rel="noopener" style="color: #FFDE72">Printables<span class="sr-only"> (opens in a new tab)</span></a> · <a href="https://ko-fi.com/chriskewl" target="_blank" rel="noopener" style="color: #FFDE72">Ko-fi<span class="sr-only"> (opens in a new tab)</span></a> · <a href="https://youfind.us/@chriskewl" target="_blank" rel="noopener" style="color: #FFDE72">YouFind<span class="sr-only"> (opens in a new tab)</span></a></p>
 </div>
 </footer>
 
 </div>
+<script>
+fetch('https://decapi.me/twitch/uptime/chriskewl', {cache: 'no-store'})
+  .then(function (r) { return r.ok ? r.text() : ''; })
+  .then(function (t) {
+    t = (t || '').trim();
+    if (t && !/offline|error|not found|invalid/i.test(t)) {
+      document.getElementById('live-strip').hidden = false;
+    }
+  })
+  .catch(function () {});
+</script>
 </body>
 </html>
